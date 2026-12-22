@@ -281,6 +281,12 @@ jobs:
       run: |
         bash ./muse/buildscripts/ci/tools/checksum.sh
 
+    - name: "CI experiment: check PDB"
+      if: env.DO_BUILD == 'true'
+      shell: bash
+      run: |
+        cmake -P buildscripts/ci/windows/ci_exp_check_pdb.cmake
+
     - name: Upload debug files
       if: env.DO_UPLOAD_SYMBOLS == 'true'
       shell: bash
