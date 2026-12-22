@@ -8,6 +8,9 @@ on:
       simulate_pr:
         description: 'Act like a PR: restore only, never save'
         default: 'false'
+      only_kernel_check:
+        description: 'Run only the same-qt-any-kernel job'
+        default: 'false'
 
 env:
   QT_VERSION: '6.11.2'
@@ -15,6 +18,7 @@ env:
 
 jobs:
   qt:
+    if: inputs.only_kernel_check != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -129,14 +133,14 @@ jobs:
         path: ${{ runner.workspace }}/Qt
         key: ${{ steps.qt-key.outputs.key }}
 
-  # Downloads Qt on several Linux x64 runners (their kernels differ: azure/aws, minor versions)
+  # Downloads Qt on Linux x64 runners with different kernels (different Ubuntu images)
   # and prints a checksum of the whole Qt folder, to show the download doesn't depend on the kernel.
   same-qt-any-kernel:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6]
-    runs-on: ubuntu-24.04
+        runner: [ubuntu-24.04, ubuntu-24.04, ubuntu-24.04, ubuntu-22.04, ubuntu-22.04]
+    runs-on: ${{ matrix.runner }}
     steps:
     - name: Install Qt
       uses: jurplel/install-qt-action@v4
