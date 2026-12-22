@@ -250,7 +250,7 @@ jobs:
         C_URL=${SENTRY_URL}; if [ -z "$C_URL" ]; then C_URL="''"; fi
         C_URL_PV=${SENTRY_PLUGIN_VALIDATION_URL}; if [ -z "$C_URL_PV" ]; then C_URL_PV="''"; fi
         source /c/build_tools/environment.sh
-        DEBUG_INFO=OFF; if [ "$DO_UPLOAD_SYMBOLS" == "true" ]; then DEBUG_INFO=ON; fi
+        DEBUG_INFO=ON; if [ "$DO_UPLOAD_SYMBOLS" == "true" ]; then DEBUG_INFO=ON; fi
         cmake -DBUILD_DEBUG_INFO=$DEBUG_INFO -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/windows/ci_build.cmake
 
     - name: Show ccache stats
@@ -281,6 +281,12 @@ jobs:
       shell: bash
       run: |
         bash ./muse/buildscripts/ci/tools/checksum.sh
+
+    - name: "CI experiment: check PDB"
+      if: env.DO_BUILD == 'true'
+      shell: bash
+      run: |
+        cmake -P buildscripts/ci/windows/ci_exp_check_pdb.cmake
 
     - name: Upload debug files
       if: env.DO_UPLOAD_SYMBOLS == 'true'
