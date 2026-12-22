@@ -1,0 +1,167 @@
+name: 'CI experiment: Qt cache'
+# Fork-only test: restore Qt from our own cache key (no kernel version), install
+# with install-qt-action only on a miss, set the env ourselves on a hit.
+
+on:
+  workflow_dispatch:
+    inputs:
+      simulate_pr:
+        description: 'Act like a PR: restore only, never save'
+        default: 'false'
+
+env:
+  QT_VERSION: '6.11.2'
+  QT_MODULES: 'qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d'
+
+jobs:
+  qt:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04,     qt_host: linux,         qt_arch: linux_gcc_64 }
+          - { runner: ubuntu-24.04-arm, qt_host: linux_arm64,   qt_arch: linux_gcc_arm64 }
+          - { runner: windows-2022,     qt_host: windows,       qt_arch: win64_msvc2022_64 }
+          - { runner: windows-11-arm,   qt_host: windows_arm64, qt_arch: win64_msvc2022_arm64 }
+          - { runner: macos-26,         qt_host: mac,           qt_arch: clang_64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+    - name: Qt cache key
+      id: qt-key
+      shell: bash
+      run: |
+        modules=$(echo "$QT_MODULES" | tr ' ' '-')
+        echo "key=qt-$QT_VERSION-${{ runner.os }}-${{ runner.arch }}-${{ matrix.qt_host }}-${{ matrix.qt_arch }}-$modules" | tee -a $GITHUB_OUTPUT
+
+    - name: Restore Qt
+      id: restore-qt
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.workspace }}/Qt
+        key: ${{ steps.qt-key.outputs.key }}
+
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: ${{ env.QT_VERSION }}
+        host: ${{ matrix.qt_host }}
+        target: 'desktop'
+        arch: ${{ matrix.qt_arch }}
+        modules: ${{ env.QT_MODULES }}
+        cache: false
+        # On a hit only the Linux system dependencies are installed; the env is set below.
+        no-qt-binaries: ${{ steps.restore-qt.outputs.cache-hit == 'true' }}
+
+    - name: Set Qt environment (restored from cache)
+      if: steps.restore-qt.outputs.cache-hit == 'true'
+      shell: python
+      run: |
+        import os, glob, sys
+        dirs = glob.glob(os.path.join(os.environ["RUNNER_WORKSPACE"], "Qt", os.environ["QT_VERSION"], "*"))
+        dirs = [d for d in dirs if os.path.isdir(os.path.join(d, "bin"))]
+        if len(dirs) != 1:
+            sys.exit(f"expected one Qt arch dir, got {dirs}")
+        root = dirs[0]
+        env = {"QT_ROOT_DIR": root,
+               "QT_PLUGIN_PATH": os.path.join(root, "plugins"),
+               "QML2_IMPORT_PATH": os.path.join(root, "qml")}
+        if sys.platform.startswith("linux"):
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, [os.environ.get("LD_LIBRARY_PATH"), os.path.join(root, "lib")]))
+        if not sys.platform.startswith("win"):
+            env["PKG_CONFIG_PATH"] = os.pathsep.join(filter(None, [os.environ.get("PKG_CONFIG_PATH"), os.path.join(root, "lib", "pkgconfig")]))
+        with open(os.environ["GITHUB_ENV"], "a") as f:
+            for k, v in env.items():
+                f.write(f"{k}={v}\n")
+        with open(os.environ["GITHUB_PATH"], "a") as f:
+            f.write(os.path.join(root, "bin") + "\n")
+
+    - name: Check Qt matches this runner
+      shell: python
+      run: |
+        import os, subprocess, struct, sys, glob
+        root = os.environ["QT_ROOT_DIR"]
+        print({k: os.environ.get(k) for k in ["QT_ROOT_DIR", "QT_PLUGIN_PATH", "QML2_IMPORT_PATH", "LD_LIBRARY_PATH", "PKG_CONFIG_PATH"]})
+        ver = subprocess.run(["qmake", "-query", "QT_VERSION"], capture_output=True, text=True, shell=sys.platform.startswith("win")).stdout.strip()
+        print("qmake QT_VERSION:", ver)
+        if ver != os.environ["QT_VERSION"]:
+            sys.exit("Qt version mismatch")
+        runner = "${{ runner.arch }}"  # X64 / ARM64
+        if sys.platform.startswith("linux"):
+            lib = sorted(glob.glob(os.path.join(root, "lib", "libQt6Core.so.6*")))[0]
+            m = struct.unpack("<H", open(lib, "rb").read(20)[18:20])[0]
+            archs = {62: ["X64"], 183: ["ARM64"]}.get(m, [hex(m)])
+        elif sys.platform.startswith("win"):
+            lib = os.path.join(root, "bin", "Qt6Core.dll")
+            data = open(lib, "rb").read(4096)
+            pe = struct.unpack("<I", data[0x3c:0x40])[0]
+            m = struct.unpack("<H", data[pe + 4:pe + 6])[0]
+            archs = {0x8664: ["X64"], 0xAA64: ["ARM64"]}.get(m, [hex(m)])
+        else:
+            lib = os.path.join(root, "lib", "QtCore.framework", "QtCore")
+            out = subprocess.run(["lipo", "-archs", lib], capture_output=True, text=True).stdout.split()
+            archs = [{"x86_64": "X64", "arm64": "ARM64"}.get(a, a) for a in out]
+        print(f"{lib}: {archs}, runner: {runner}")
+        if runner not in archs:
+            sys.exit("Qt binaries don't match the runner arch")
+
+    - name: Qt tree checksum
+      shell: python
+      run: |
+        import os, hashlib, platform
+        base = os.path.join(os.environ["RUNNER_WORKSPACE"], "Qt")
+        h = hashlib.sha256(); n = 0
+        for d, _, files in sorted(os.walk(base)):
+            for f in sorted(files):
+                p = os.path.join(d, f)
+                if os.path.islink(p):
+                    continue
+                h.update(os.path.relpath(p, base).replace(os.sep, "/").encode())
+                with open(p, "rb") as fh:
+                    for chunk in iter(lambda: fh.read(1 << 20), b""):
+                        h.update(chunk)
+                n += 1
+        print(f"kernel={platform.release()} files={n} sha256={h.hexdigest()}")
+
+    - name: Save Qt
+      if: steps.restore-qt.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && inputs.simulate_pr != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.workspace }}/Qt
+        key: ${{ steps.qt-key.outputs.key }}
+
+  # Downloads Qt on several Linux x64 runners (their kernels differ: azure/aws, minor versions)
+  # and prints a checksum of the whole Qt folder, to show the download doesn't depend on the kernel.
+  same-qt-any-kernel:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: ${{ env.QT_VERSION }}
+        host: linux
+        target: 'desktop'
+        arch: linux_gcc_64
+        modules: ${{ env.QT_MODULES }}
+        cache: false
+
+    - name: Qt tree checksum
+      shell: python
+      run: |
+        import os, hashlib, platform
+        base = os.path.join(os.environ["RUNNER_WORKSPACE"], "Qt")
+        h = hashlib.sha256(); n = 0
+        for d, _, files in sorted(os.walk(base)):
+            for f in sorted(files):
+                p = os.path.join(d, f)
+                if os.path.islink(p):
+                    continue
+                h.update(os.path.relpath(p, base).replace(os.sep, "/").encode())
+                with open(p, "rb") as fh:
+                    for chunk in iter(lambda: fh.read(1 << 20), b""):
+                        h.update(chunk)
+                n += 1
+        print(f"kernel={platform.release()} files={n} sha256={h.hexdigest()}")
