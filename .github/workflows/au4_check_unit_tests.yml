@@ -51,6 +51,8 @@ jobs:
       run: |
         sudo apt-get update && sudo apt-get install -y ccache
         bash ./muse/buildscripts/ci/tools/setup_ccache_config.sh
+        # Debug build with tests: the 1 GB set by setup_ccache_config.sh is too small, the cache evicts itself during the build.
+        ccache --max-size=3G
 
     - name: Free up disk space
       run: |
