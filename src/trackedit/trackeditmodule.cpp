@@ -193,3 +193,5 @@ void TrackeditContext::onInit(const muse::IApplication::RunMode&)
 void TrackeditContext::onDeinit()
 {
 }
+
+// CI experiment: touch one file to measure a warm ccache build
