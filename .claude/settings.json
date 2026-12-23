@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/share/locale/**)"
+    ],
+    "ask": [
+      "Edit(/muse/**)",
+      "Edit(/muse_deps/**)",
+      "Edit(/au3/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "h=\"$CLAUDE_PROJECT_DIR/muse/tools/agents/hooks/dispatch.cmake\"; [ -f \"$h\" ] && command -v cmake >/dev/null 2>&1 || exit 0; input=$(cat); case \"$input\" in *commit*) printf '%s' \"$input\" | cmake -P \"$h\" || exit 1 ;; esac",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
