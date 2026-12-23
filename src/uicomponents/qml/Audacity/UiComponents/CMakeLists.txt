@@ -56,3 +56,5 @@ qt_add_qml_module(uicomponents_qml
 )
 
 fixup_qml_module_dependencies(uicomponents_qml)
+
+target_link_libraries(uicomponents_qml PRIVATE Qt::Quick)

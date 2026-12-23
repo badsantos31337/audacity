@@ -16,6 +16,8 @@
 #include "shared/axis/axisticks.h"
 #include "types/number.h"
 
+#include <QKeyEvent>
+
 #include <algorithm>
 
 namespace au::effects {

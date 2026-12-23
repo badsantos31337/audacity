@@ -18,3 +18,5 @@ qt_add_qml_module(effects_builtin_qml
 fixup_qml_module_dependencies(effects_builtin_qml)
 
 target_link_libraries(effects_builtin_qml PRIVATE au3wrap)
+
+target_link_libraries(effects_builtin_qml PRIVATE Qt::Quick)
