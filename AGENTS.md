@@ -31,29 +31,17 @@ AddressSanitizer, as in CI. For QML, also run
 - Audio callbacks only write to an atomic or a lock-free queue. No channels, no
   services, no QObject there; a main-thread timer reads the queue.
 
-## Write the newer form where two exist
+- Two forms of the same thing often coexist. New code takes the newer one
+  (`muse::rcommand`, `GlobalInject`/`ContextInject`, `QML_ELEMENT`); an existing
+  class keeps what it has, don't convert it in a feature change.
 
-| Write | Not |
-|---|---|
-| `muse::rcommand`, `command://module/name`, typed `struct XCommand` | the actions system: `IActionsDispatcher`, `action://`, `UiActions` (removed) |
-| `onRequest<XCommand>(this, [this]() {...})` when the command has no parameters | a handler that takes the unused command |
-| `muse::GlobalInject<I> x;`, `muse::ContextInject<I> x{ this };`, first in the class | `INJECT()`, `muse::Inject<>`, inject members under `public:` |
-| `#include "framework/global/async/asyncable.h"` | `"async/asyncable.h"` |
-| `QML_ELEMENT` in a module with `qt_add_qml_module` | `qmlRegisterType` |
-
-In an existing class follow what it already does; don't convert it in a feature change.
-
-## What reviewers ask for most
+## What reviewers ask for and the code doesn't show
 
 - Look for an existing helper or control first: `muse/framework`, `src/shared`,
   `src/uicomponents`, the module's utils.
-- Comments say why the code is there, not what the change did. Keep them short,
-  and update them when the logic changes.
+- Comments say why the code is there, not what the change did.
 - User-visible text, error texts of `Ret` included, is one whole translated
   string with `%1` and a `//:` comment for translators. No `+`.
-- Names say what the function does, side effects included. An enum instead of a
-  bool parameter.
 - After you remove a call, remove what nothing uses any more.
 - Interactive QML items have `navigation.*` and an accessible name.
-- Check the pointer you get from `makeMenuItem()` and from optional modules.
 - Every changed line serves the purpose of the pull request.
