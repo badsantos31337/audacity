@@ -84,9 +84,7 @@ macro(do_build build_type build_dir)
         list(APPEND CONFIGURE_ARGS -DMUSE_COMPILE_USE_UNITY=${BUILD_USE_UNITY})
     endif()
 
-    if (DEFINED ENV{MUSE_COMPILE_WARNINGS_AS_ERRORS})
-        list(APPEND CONFIGURE_ARGS -DMUSE_COMPILE_WARNINGS_AS_ERRORS=$ENV{MUSE_COMPILE_WARNINGS_AS_ERRORS})
-    endif()
+    list(APPEND CONFIGURE_ARGS -DMUSE_COMPILE_WARNINGS_AS_ERRORS=ON)
 
     # Allow macos architecture override with env OSX_ARCHITECTURES
     if (DEFINED ENV{OSX_ARCHITECTURES} AND NOT "$ENV{OSX_ARCHITECTURES}" STREQUAL "")
@@ -110,7 +108,7 @@ macro(do_build build_type build_dir)
 
     message(STATUS "========= Begin build =========")
     execute_process(
-        COMMAND ninja -j ${CPUS}
+        COMMAND ninja -k 0 -j ${CPUS}
         WORKING_DIRECTORY ${build_dir}
         RESULT_VARIABLE NINJA_RESULT
     )
@@ -134,7 +132,7 @@ macro(do_build build_type build_dir)
     #     -DCMAKE_SKIP_RPATH="${AU4_NO_RPATH}" \
 
 
-    # ninja -j $JOBS
+    # ninja -k 0 -j $JOBS
 
 endmacro()
 
