@@ -84,7 +84,25 @@ macro(do_build build_type build_dir)
         list(APPEND CONFIGURE_ARGS -DMUSE_COMPILE_USE_UNITY=${BUILD_USE_UNITY})
     endif()
 
-    if ("${build_type}" STREQUAL "RelWithDebInfo" AND "$ENV{DO_UPLOAD_SYMBOLS}" STREQUAL "false")
+    # The framework runs its unit tests itself
+    list(APPEND CONFIGURE_ARGS -DMUSE_ENABLE_FRAMEWORK_UNIT_TESTS=OFF)
+    # Linking many tests at once can exhaust the memory of the runner
+    list(APPEND CONFIGURE_ARGS -DCMAKE_JOB_POOLS=link=2 -DCMAKE_JOB_POOL_LINK=link)
+
+    if ("${build_type}" STREQUAL "RelWithDebInfo" AND "$ENV{FLAVOUR}" STREQUAL "checks")
+        # Checks for pull requests and merges: optimized, with asserts and sanitizers, not for users.
+        # On Windows SetupBuildEnvironment.cmake sets the flags.
+        list(APPEND CONFIGURE_ARGS
+            -DMUSE_COMPILE_ASSERTS=ON
+            -DMUSE_COMPILE_ASAN=ON
+            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=
+            "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O1 -g1"
+            "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O1 -g1"
+        )
+        if (NOT CMAKE_HOST_WIN32)
+            list(APPEND CONFIGURE_ARGS -DMUSE_COMPILE_UBSAN=ON) # MSVC doesn't have it
+        endif()
+    elseif ("${build_type}" STREQUAL "RelWithDebInfo" AND "$ENV{DO_UPLOAD_SYMBOLS}" STREQUAL "false")
         # Omit debug information to reduce the size of the compiler cache.
         list(APPEND CONFIGURE_ARGS
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=

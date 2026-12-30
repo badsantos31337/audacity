@@ -1,7 +1,8 @@
 name: '[AU4] Check: Unit Tests (utest)'
 
+# The unit tests run in the build workflows, right after the build. This workflow measures the code coverage
+# and can be started by hand for a separate Debug build.
 on:
-  pull_request:
   workflow_dispatch:
     inputs:
       code_coverage:
@@ -15,7 +16,6 @@ on:
         required: false
         default: false
   schedule:
-    - cron: '0 3 * * *'  # Daily unit tests with AddressSanitizer.
     - cron: '30 3 * * 4' # Weekly coverage on Thursday.
 
 concurrency:

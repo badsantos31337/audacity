@@ -108,4 +108,5 @@ jobs:
       if: matrix.status != 'DISABLED'
       env:
         SCRIPT: ${{ matrix.script }}
+        ASAN_OPTIONS: detect_leaks=0:new_delete_type_mismatch=0
       run: bash ${CI_DIR}/tools/run_testflow_case.sh "$SCRIPT"

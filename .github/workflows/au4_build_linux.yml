@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
     - master
+  push: # Fills the caches that pull requests read
+    branches:
+    - master
 
   schedule:
     - cron: '0 3 */1 */1 *' # At 03:00 on every day-of-month for master
@@ -18,6 +21,10 @@ on:
         description: 'Upload symbols and dumps to Sentry (choose a project): au4(default for stable build), au4-sandbox'
         required: false
         default: ''
+      flavour:
+        description: 'checks (sanitizers, for pull requests and merges) or release'
+        required: false
+        default: 'release'
 
   workflow_call:
     inputs:
@@ -56,15 +63,22 @@ on:
         type: string
         required: false
         default: ''
+      flavour:
+        description: 'checks (sanitizers, for pull requests and merges) or release'
+        type: string
+        required: false
+        default: 'release'
 
 concurrency:
   # A newer run on the same ref cancels the one in progress. Keyed by the calling
   # workflow too, so a '[AU4] Build: All' run and a direct run do not cancel each other.
   group: ${{ github.workflow }}-au4_build_linux-${{ github.ref }}-${{ github.event.issue.number }}
-  cancel-in-progress: true
+  # When merges come in a row, the build in progress is finished and only the latest one waits
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CI_DIR: buildscripts/ci
+  FLAVOUR: ${{ inputs.flavour || ( github.event_name == 'pull_request' || github.event_name == 'push' ) && 'checks' || 'release' }}
 
 jobs:
   au4_build_linux:
@@ -181,17 +195,10 @@ jobs:
         echo "SENTRY_PLUGIN_VALIDATION_URL=$SENTRY_PLUGIN_VALIDATION_URL" >> $GITHUB_ENV
         echo "SENTRY_PLUGIN_VALIDATION_URL: $SENTRY_PLUGIN_VALIDATION_URL"
 
-    - name: Restore ccache files
-      id: restore-ccache
-      uses: actions/cache/restore@v6
+    - name: Restore ccache
+      uses: ./muse/.github/actions/ccache-restore
       with:
-        path: ${{ github.workspace }}/.ccache
-        key: ${{runner.os}}-${{runner.arch}}-ccache-
-        restore-keys: ${{runner.os}}-${{runner.arch}}-ccache-
-    - name: Setup ccache
-      run: |
-        sudo apt-get update && sudo apt-get install -y ccache
-        bash ./muse/buildscripts/ci/tools/setup_ccache_config.sh
+        flavour: ${{ env.FLAVOUR }}
 
     - name: Register gcc problem matcher
       run: echo "::add-matcher::.github/problem_matchers/gcc.json"
@@ -202,7 +209,7 @@ jobs:
         host: ${{ matrix.qt_host }}
         arch: ${{ matrix.qt_arch }}
         modules: 'qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d'
-        cache: ${{ github.event_name == 'schedule' }}
+        cache: ${{ github.event_name != 'pull_request' }}
 
     - name: Setup environment
       if: env.DO_BUILD == 'true'
@@ -210,6 +217,7 @@ jobs:
         bash ${CI_DIR}/linux/setup.sh
 
     - name: Build
+      id: build
       if: env.DO_BUILD == 'true'
       run: |
         C_URL=${SENTRY_URL}; if [ -z "$C_URL" ]; then C_URL="''"; fi
@@ -217,10 +225,12 @@ jobs:
         source $HOME/build_tools/environment.sh
         cmake -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/linux/ci_build.cmake
 
-    - name: Show ccache stats
-      uses: $/.github/actions/report-ccache
+    # Right after the build, so that nothing that fails later loses the cache
+    - name: Save ccache
+      if: always() && steps.build.outcome != 'skipped' && env.DO_UPLOAD_SYMBOLS != 'true'
+      uses: ./muse/.github/actions/ccache-save
       with:
-        key: ${{ steps.restore-ccache.outputs.cache-matched-key }}
+        build-outcome: ${{ steps.build.outcome }}
 
     - name: Check bundled deps are self-contained
       if: env.DO_BUILD == 'true'
@@ -229,7 +239,7 @@ jobs:
         bash ${CI_DIR}/linux/check_self_contained.sh "$APP"
 
     - name: Upload build for self-test
-      if: env.DO_BUILD == 'true'
+      if: env.DO_BUILD == 'true' && github.event_name != 'push'
       uses: actions/upload-artifact@v7
       with:
         name: selftest-build-linux-${{ matrix.arch }}
@@ -249,39 +259,49 @@ jobs:
         cmake -DFILES="$APP_BIN" -P muse/buildscripts/ci/tools/sentry/upload_debug_files.cmake
 
     - name: Package
-      if: env.DO_BUILD == 'true'
+      if: env.DO_BUILD == 'true' && github.event_name != 'push'
       run: |
         cmake -DPACKARCH=${{ matrix.arch }} -P ${CI_DIR}/linux/package.cmake
 
     - name: Checksum
-      if: env.DO_BUILD == 'true'
+      if: env.DO_BUILD == 'true' && github.event_name != 'push'
       run: |
         bash ./muse/buildscripts/ci/tools/checksum.sh
 
     - name: Upload artifacts on GitHub
-      if: env.DO_BUILD == 'true'
+      if: env.DO_BUILD == 'true' && github.event_name != 'push'
       uses: actions/upload-artifact@v7
       with:
         name: ${{ env.UPLOAD_ARTIFACT_NAME }}
         path: ./build.artifacts/
 
-    - name: Prepare ccache files for saving
-      id: prepare-save-ccache
-      # Only the same PR can use its cache, which can displace the shared cache.
-      # Builds that upload symbols use different compiler flags.
-      if: always() && github.event_name != 'pull_request' && env.DO_UPLOAD_SYMBOLS != 'true'
+    - name: Prepare for the unit tests
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       run: |
-        ccache --recompress 10
-        echo "CCACHE_TIMESTAMP=$(date -u +"%F-%T")" | tee -a $GITHUB_OUTPUT
-    - name: Save ccache files
-      if: always() && steps.prepare-save-ccache.outcome == 'success'
-      uses: actions/cache/save@v6
+        # For the FFmpeg metadata tests
+        sudo apt-get install -y --no-install-recommends ffmpeg
+        # A capture device for the audio tests: PortAudio ignores ALSA's
+        # predefined "null" device, but not an alias of it.
+        echo 'pcm.test_null { type null }' >> ~/.asoundrc
+
+    # After the artifacts are saved: a failed test makes the job red, but loses nothing
+    - name: Run unit tests
+      # A failed test doesn't stop a release yet
+      continue-on-error: ${{ env.FLAVOUR == 'release' }}
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      shell: bash
+      run: bash ./muse/buildscripts/ci/tools/run_unit_tests.sh build.release
+    - name: Upload test results
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      uses: actions/upload-artifact@v7
       with:
-        key: ${{ steps.restore-ccache.outputs.cache-primary-key }}${{ steps.prepare-save-ccache.outputs.CCACHE_TIMESTAMP }}
-        path: ${{ github.workspace }}/.ccache
+        name: au4_test_results_linux_${{ matrix.arch }}
+        path: build.release/**/test-results*
+        if-no-files-found: warn
 
   plugin-registration-self-test:
     needs: au4_build_linux
+    if: ${{ !cancelled() && github.event_name != 'push' }}
     strategy:
       fail-fast: false
       matrix:
@@ -315,6 +335,8 @@ jobs:
         path: ./build.install
 
     - name: Run plugin registration app self-test
+      env:
+        ASAN_OPTIONS: detect_leaks=0:new_delete_type_mismatch=0
       run: |
         source $HOME/build_tools/environment.sh
         export LD_LIBRARY_PATH="./build.install/lib:${LD_LIBRARY_PATH}"
@@ -330,7 +352,7 @@ jobs:
     # Stable builds have testflow compiled out, so there is nothing to run
     if: >-
       !cancelled()
-      && needs.au4_build_linux.result == 'success'
+      && github.event_name != 'push'
       && (inputs.build_mode || github.event.inputs.build_mode || 'devel') != 'stable'
     uses: ./.github/workflows/au4_testflow.yml
     with:
@@ -341,7 +363,7 @@ jobs:
   delete-selftest-artifacts:
     # Only the self-test job uses this artifact, testflow takes the packaged one
     needs: [plugin-registration-self-test]
-    if: always()
+    if: always() && github.event_name != 'push'
     runs-on: ubuntu-latest
     strategy:
       matrix:
