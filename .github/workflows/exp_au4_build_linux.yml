@@ -1,12 +1,14 @@
-name: '[AU4] Build: Windows'
+name: '[AU4] Build: Linux'
 
 on:
   pull_request:
     branches:
     - master
+    - ccache-exp/main
   push: # Fills the caches that pull requests read
     branches:
     - master
+    - ccache-exp/main
 
   schedule:
     - cron: '0 3 */1 */1 *' # At 03:00 on every day-of-month for master
@@ -72,7 +74,7 @@ on:
 concurrency:
   # A newer run on the same ref cancels the one in progress. Keyed by the calling
   # workflow too, so a '[AU4] Build: All' run and a direct run do not cancel each other.
-  group: ${{ github.workflow }}-au4_build_windows-${{ github.ref }}-${{ github.event.issue.number }}
+  group: ${{ github.workflow }}-au4_build_linux-${{ github.ref }}-${{ github.event.issue.number }}
   # When merges come in a row, the build in progress is finished and only the latest one waits
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -81,13 +83,13 @@ env:
   FLAVOUR: ${{ inputs.flavour || ( github.event_name == 'pull_request' || github.event_name == 'push' ) && 'checks' || 'release' }}
 
 jobs:
-  au4_build_windows:
+  au4_build_linux:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-2022,   arch: x86_64,  qt_host: windows,       qt_arch: win64_msvc2022_64 }
-          - { runner: windows-11-arm, arch: aarch64, qt_host: windows_arm64, qt_arch: win64_msvc2022_arm64 }
+          - { runner: ubuntu-24.04,     arch: x86_64,  qt_host: linux,       qt_arch: linux_gcc_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, qt_host: linux_arm64, qt_arch: linux_gcc_arm64 }
     runs-on: ${{ matrix.runner }}
     steps:
     - name: Clone repository
@@ -95,7 +97,6 @@ jobs:
       with:
         repository: ${{ inputs.app_repo || github.repository }}
         ref: ${{ inputs.app_ref || github.ref }}
-        fetch-depth: 3
         submodules: recursive
 
     - name: Override muse_framework
@@ -108,16 +109,16 @@ jobs:
         submodules: recursive
 
     - name: "Configure workflow"
-      shell: bash
       env:
         pull_request_title: ${{ github.event.pull_request.title }}
         BUILD_NUMBER: ${{ inputs.build_number }}
         SENTRY_SERVER_AU4_KEY: ${{ secrets.SENTRY_SERVER_AU4_KEY }}
-        SENTRY_SERVER_AU4_SANDBOX_KEY: ${{ secrets.SENTRY_SERVER_AU4_SANDBOX_KEY }}
         SENTRY_SERVER_AU4_PLUGIN_VALIDATION_KEY: ${{ secrets.SENTRY_SERVER_AU4_PLUGIN_VALIDATION_KEY }}
         SENTRY_SERVER_AU4_SANDBOX_PLUGIN_VALIDATION_KEY: ${{ secrets.SENTRY_SERVER_AU4_SANDBOX_PLUGIN_VALIDATION_KEY }}
+        SENTRY_SERVER_AU4_SANDBOX_KEY: ${{ secrets.SENTRY_SERVER_AU4_SANDBOX_KEY }}
         SENTRY_PROJECT: ${{ inputs.sentry_project }}
       run: |
+
         ADD_INFO="_${GITHUB_REF#refs/heads/}"
         if [ "${{ github.event_name }}" == "schedule" ] && [ "${{ github.event.schedule }}" == "0 5 */1 */1 *" ]; then ADD_INFO="_${{ env.CURRENT_RELEASE_BRANCH }}"; fi
         if [ "${{ github.event_name }}" == "pull_request" ]; then ADD_INFO="_${{ github.event.pull_request.number }}_${pull_request_title}"; fi
@@ -127,7 +128,7 @@ jobs:
         cmake -DEVENT=${{ github.event_name }} \
               -DBUILD_MODE=${BUILD_MODE} \
               -DBUILD_NUMBER=${BUILD_NUMBER} \
-              -DARTIFACT_INFO="Win_${{ matrix.arch }}${ADD_INFO}" \
+              -DARTIFACT_INFO="Lin_${{ matrix.arch }}${ADD_INFO}" \
               -P ${CI_DIR}/common/ci_configure.cmake
 
         # build_mode is only set when the workflow is run manually or called by another workflow.
@@ -182,13 +183,6 @@ jobs:
           DO_UPLOAD_SYMBOLS=false
         fi
 
-        # Skip crash reporting and symbols for WoA
-        if [ "${{ matrix.arch }}" == "aarch64" ]; then
-          DO_UPLOAD_SYMBOLS='false'
-          SENTRY_URL=""
-          SENTRY_PLUGIN_VALIDATION_URL=""
-        fi
-
         echo "DO_BUILD=$DO_BUILD" >> $GITHUB_ENV
         echo "DO_BUILD: $DO_BUILD"
         echo "UPLOAD_ARTIFACT_NAME=$UPLOAD_ARTIFACT_NAME" >> $GITHUB_ENV
@@ -208,20 +202,8 @@ jobs:
       with:
         flavour: ${{ env.FLAVOUR }}
 
-    - name: Install WiX 3 (WoA)
-      if: matrix.runner == 'windows-11-arm' && env.DO_BUILD == 'true'
-      shell: pwsh
-      run: |
-        $url = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
-        $dst = "$env:RUNNER_TEMP\wix3"
-        New-Item -ItemType Directory -Force $dst | Out-Null
-        Invoke-WebRequest -Uri $url -OutFile "$dst\wix.zip"
-        Expand-Archive -Path "$dst\wix.zip" -DestinationPath $dst -Force
-        "WIX=$dst" | Out-File $env:GITHUB_ENV  -Append -Encoding utf8
-        $dst       | Out-File $env:GITHUB_PATH -Append -Encoding utf8
-
-    - name: Register msvc problem matcher
-      run: echo "::add-matcher::.github/problem_matchers/msvc.json"
+    - name: Register gcc problem matcher
+      run: echo "::add-matcher::.github/problem_matchers/gcc.json"
 
     - name: Install Qt
       uses: musescore/muse_framework/.github/actions/install-qt@main
@@ -233,19 +215,17 @@ jobs:
 
     - name: Setup environment
       if: env.DO_BUILD == 'true'
-      shell: bash
       run: |
-        cmake -P ${CI_DIR}/windows/setup.cmake
+        bash ${CI_DIR}/linux/setup.sh
 
     - name: Build
       id: build
       if: env.DO_BUILD == 'true'
-      shell: bash
       run: |
         C_URL=${SENTRY_URL}; if [ -z "$C_URL" ]; then C_URL="''"; fi
         C_URL_PV=${SENTRY_PLUGIN_VALIDATION_URL}; if [ -z "$C_URL_PV" ]; then C_URL_PV="''"; fi
-        source /c/build_tools/environment.sh
-        cmake -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/windows/ci_build.cmake
+        source $HOME/build_tools/environment.sh
+        cmake -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/linux/ci_build.cmake
 
     # Right after the build, so that nothing that fails later loses the cache
     - name: Save ccache
@@ -254,47 +234,41 @@ jobs:
       with:
         build-outcome: ${{ steps.build.outcome }}
 
-    - name: Add the ASan runtime
-      if: env.FLAVOUR == 'checks' && github.event_name != 'push'
-      shell: bash
+    - name: Check bundled deps are self-contained
+      if: env.DO_BUILD == 'true'
       run: |
-        cp "$(bash ./muse/buildscripts/ci/windows/find_asan_runtime.sh)" ./build.install/bin/
+        APP=$(find build.install -type f -name 'audacity4*' -path '*bin*' -print -quit)
+        bash ${CI_DIR}/linux/check_self_contained.sh "$APP"
 
     - name: Upload build for self-test
       if: env.DO_BUILD == 'true' && github.event_name != 'push'
       uses: actions/upload-artifact@v7
       with:
-        name: selftest-build-windows-${{ matrix.arch }}
+        name: selftest-build-linux-${{ matrix.arch }}
         path: ./build.install/
         retention-days: 1
 
-    - name: Package
-      env:
-        SIGN_KEY:    ${{ secrets.WINDOWS_CODE_SIGNING_ACCESS_KEY_ID }}
-        SIGN_SECRET: ${{ secrets.WINDOWS_CODE_SIGNING_SECRET_ACCESS_KEY }}
-        WIN_MSI_TESTING_AU4_GUID: ${{ secrets.WIN_MSI_TESTING_AU4_GUID }}
-        WIN_MSI_STABLE_AU4_GUID: ${{ secrets.WIN_MSI_STABLE_AU4_GUID }}
-      if: env.DO_BUILD == 'true' && github.event_name != 'push'
-      shell: bash
-      run: |
-        cmake -DPACKARCH=${{ matrix.arch }} -P ${CI_DIR}/windows/package.cmake
-
-    - name: Checksum
-      if: env.DO_BUILD == 'true' && github.event_name != 'push'
-      shell: bash
-      run: |
-        bash ./muse/buildscripts/ci/tools/checksum.sh
-
     - name: Upload debug files
       if: env.DO_UPLOAD_SYMBOLS == 'true'
-      shell: bash
       env:
         SENTRY_URL: https://sentry.audacityteam.org
         SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         SENTRY_ORG: sentry
       run: |
-        cmake -DFILES="build.release/Audacity4.pdb;build.install/bin/Audacity4.exe" \
-              -P muse/buildscripts/ci/tools/sentry/upload_debug_files.cmake
+        APP_BIN=$(find build.release/src/app/ -type f -name 'audacity4portable*' -print -quit)
+        if [ -z "$APP_BIN" ]; then echo "error: app binary not found"; exit 1; fi
+
+        cmake -DFILES="$APP_BIN" -P muse/buildscripts/ci/tools/sentry/upload_debug_files.cmake
+
+    - name: Package
+      if: env.DO_BUILD == 'true' && github.event_name != 'push'
+      run: |
+        cmake -DPACKARCH=${{ matrix.arch }} -P ${CI_DIR}/linux/package.cmake
+
+    - name: Checksum
+      if: env.DO_BUILD == 'true' && github.event_name != 'push'
+      run: |
+        bash ./muse/buildscripts/ci/tools/checksum.sh
 
     - name: Upload artifacts on GitHub
       if: env.DO_BUILD == 'true' && github.event_name != 'push'
@@ -302,6 +276,15 @@ jobs:
       with:
         name: ${{ env.UPLOAD_ARTIFACT_NAME }}
         path: ./build.artifacts/
+
+    - name: Prepare for the unit tests
+      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      run: |
+        # For the FFmpeg metadata tests
+        sudo apt-get install -y --no-install-recommends ffmpeg
+        # A capture device for the audio tests: PortAudio ignores ALSA's
+        # predefined "null" device, but not an alias of it.
+        echo 'pcm.test_null { type null }' >> ~/.asoundrc
 
     # After the artifacts are saved: a failed test makes the job red, but loses nothing
     - name: Run unit tests
@@ -314,21 +297,32 @@ jobs:
       if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       uses: actions/upload-artifact@v7
       with:
-        name: au4_test_results_windows_${{ matrix.arch }}
+        name: au4_test_results_linux_${{ matrix.arch }}
         path: build.release/**/test-results*
         if-no-files-found: warn
 
   plugin-registration-self-test:
-    needs: au4_build_windows
+    needs: au4_build_linux
     if: ${{ !cancelled() && github.event_name != 'push' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-2022,   arch: x86_64,  qt_host: windows,       qt_arch: win64_msvc2022_64 }
-          - { runner: windows-11-arm, arch: aarch64, qt_host: windows_arm64, qt_arch: win64_msvc2022_arm64 }
+          - { runner: ubuntu-24.04,     arch: x86_64,  qt_host: linux,       qt_arch: linux_gcc_64 }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, qt_host: linux_arm64, qt_arch: linux_gcc_arm64 }
     runs-on: ${{ matrix.runner }}
     steps:
+    - name: Clone repository
+      uses: actions/checkout@v7
+      with:
+        repository: ${{ inputs.app_repo || job.workflow_repository }}
+        ref: ${{ inputs.app_ref || job.workflow_sha }}
+        persist-credentials: false
+
+    - name: Setup environment
+      run: |
+        bash ${CI_DIR}/linux/setup.sh
+
     - name: Install Qt
       uses: musescore/muse_framework/.github/actions/install-qt@main
       with:
@@ -339,19 +333,46 @@ jobs:
     - name: Download build artifact
       uses: actions/download-artifact@v8
       with:
-        name: selftest-build-windows-${{ matrix.arch }}
+        name: selftest-build-linux-${{ matrix.arch }}
         path: ./build.install
 
     - name: Run plugin registration app self-test
       env:
         ASAN_OPTIONS: detect_leaks=0:new_delete_type_mismatch=0
-      shell: bash
       run: |
-        ./build.install/bin/Audacity4.exe --plugin-registration-self-test
+        source $HOME/build_tools/environment.sh
+        export LD_LIBRARY_PATH="./build.install/lib:${LD_LIBRARY_PATH}"
+        find ./build.install/bin/ -type f -exec chmod +x {} +
+        APP_BIN=$(find "./build.install/bin/" -type f -name "audacity4portable*" -print -quit)
+        QT_QPA_PLATFORM=minimal:enable_fonts "$APP_BIN" --plugin-registration-self-test
 
+  testflow:
+    needs: au4_build_linux
+    permissions:  
+      actions: read  
+      contents: read
+    # Stable builds have testflow compiled out, so there is nothing to run
+    if: >-
+      !cancelled()
+      && github.event_name != 'push'
+      && (inputs.build_mode || github.event.inputs.build_mode || 'devel') != 'stable'
+    uses: ./.github/workflows/au4_testflow.yml
+    with:
+      app_repo: ${{ inputs.app_repo || '' }}
+      app_ref: ${{ inputs.app_ref || '' }}
+
+
+  delete-selftest-artifacts:
+    # Only the self-test job uses this artifact, testflow takes the packaged one
+    needs: [plugin-registration-self-test]
+    if: always() && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+    steps:
     - name: Delete self-test artifact
-      if: always()
       uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
       with:
         failOnError: false
-        name: selftest-build-windows-${{ matrix.arch }}
+        name: selftest-build-linux-${{ matrix.arch }}

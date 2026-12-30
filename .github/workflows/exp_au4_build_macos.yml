@@ -1,12 +1,14 @@
-name: '[AU4] Build: Linux'
+name: '[AU4] Build: macOS'
 
 on:
   pull_request:
     branches:
     - master
+    - ccache-exp/main
   push: # Fills the caches that pull requests read
     branches:
     - master
+    - ccache-exp/main
 
   schedule:
     - cron: '0 3 */1 */1 *' # At 03:00 on every day-of-month for master
@@ -17,6 +19,7 @@ on:
         description: 'Build mode: devel, nightly, testing, stable'
         required: true
         default: 'devel'
+
       sentry_project:
         description: 'Upload symbols and dumps to Sentry (choose a project): au4(default for stable build), au4-sandbox'
         required: false
@@ -72,7 +75,7 @@ on:
 concurrency:
   # A newer run on the same ref cancels the one in progress. Keyed by the calling
   # workflow too, so a '[AU4] Build: All' run and a direct run do not cancel each other.
-  group: ${{ github.workflow }}-au4_build_linux-${{ github.ref }}-${{ github.event.issue.number }}
+  group: ${{ github.workflow }}-au4_build_macos-${{ github.ref }}-${{ github.event.issue.number }}
   # When merges come in a row, the build in progress is finished and only the latest one waits
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -81,14 +84,15 @@ env:
   FLAVOUR: ${{ inputs.flavour || ( github.event_name == 'pull_request' || github.event_name == 'push' ) && 'checks' || 'release' }}
 
 jobs:
-  au4_build_linux:
+  au4_build_macos:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: ubuntu-24.04,     arch: x86_64,  qt_host: linux,       qt_arch: linux_gcc_64 }
-          - { runner: ubuntu-24.04-arm, arch: aarch64, qt_host: linux_arm64, qt_arch: linux_gcc_arm64 }
-    runs-on: ${{ matrix.runner }}
+        # Pull requests and merges check arm64 only, the other packages are built for release candidates
+        include: ${{ ( github.event_name == 'pull_request' || github.event_name == 'push' )
+          && fromJson('[{"arch":"arm64","osx_arch":"arm64"}]')
+          || fromJson('[{"arch":"universal","osx_arch":"x86_64;arm64"},{"arch":"arm64","osx_arch":"arm64"},{"arch":"x86_64","osx_arch":"x86_64"}]') }}
+    runs-on: xcode-27
     steps:
     - name: Clone repository
       uses: actions/checkout@v7
@@ -111,22 +115,33 @@ jobs:
         pull_request_title: ${{ github.event.pull_request.title }}
         BUILD_NUMBER: ${{ inputs.build_number }}
         SENTRY_SERVER_AU4_KEY: ${{ secrets.SENTRY_SERVER_AU4_KEY }}
+        SENTRY_SERVER_AU4_SANDBOX_KEY: ${{ secrets.SENTRY_SERVER_AU4_SANDBOX_KEY }}
         SENTRY_SERVER_AU4_PLUGIN_VALIDATION_KEY: ${{ secrets.SENTRY_SERVER_AU4_PLUGIN_VALIDATION_KEY }}
         SENTRY_SERVER_AU4_SANDBOX_PLUGIN_VALIDATION_KEY: ${{ secrets.SENTRY_SERVER_AU4_SANDBOX_PLUGIN_VALIDATION_KEY }}
-        SENTRY_SERVER_AU4_SANDBOX_KEY: ${{ secrets.SENTRY_SERVER_AU4_SANDBOX_KEY }}
         SENTRY_PROJECT: ${{ inputs.sentry_project }}
       run: |
-
         ADD_INFO="_${GITHUB_REF#refs/heads/}"
         if [ "${{ github.event_name }}" == "schedule" ] && [ "${{ github.event.schedule }}" == "0 5 */1 */1 *" ]; then ADD_INFO="_${{ env.CURRENT_RELEASE_BRANCH }}"; fi
         if [ "${{ github.event_name }}" == "pull_request" ]; then ADD_INFO="_${{ github.event.pull_request.number }}_${pull_request_title}"; fi
 
         BUILD_MODE=${{ inputs.build_mode || github.event.inputs.build_mode }}
 
+        DO_NOTARIZE='false'
+        if [ "$BUILD_MODE" != "devel" ]; then
+          DO_NOTARIZE='true'
+          if [ -z "${{ secrets.APPLE_USERNAME }}" ]; then
+            echo "::warning::APPLE_USERNAME is empty; notarization disabled"
+            DO_NOTARIZE='false'
+          elif [ -z "${{ secrets.APPLE_PASSWORD }}" ]; then
+            echo "::warning::APPLE_PASSWORD is empty, notarization disabled"
+            DO_NOTARIZE='false'
+          fi
+        fi
+
         cmake -DEVENT=${{ github.event_name }} \
               -DBUILD_MODE=${BUILD_MODE} \
               -DBUILD_NUMBER=${BUILD_NUMBER} \
-              -DARTIFACT_INFO="Lin_${{ matrix.arch }}${ADD_INFO}" \
+              -DARTIFACT_INFO="Mac_${{ matrix.arch }}${ADD_INFO}" \
               -P ${CI_DIR}/common/ci_configure.cmake
 
         # build_mode is only set when the workflow is run manually or called by another workflow.
@@ -186,6 +201,8 @@ jobs:
         echo "UPLOAD_ARTIFACT_NAME=$UPLOAD_ARTIFACT_NAME" >> $GITHUB_ENV
         echo "UPLOAD_ARTIFACT_NAME: $UPLOAD_ARTIFACT_NAME"
 
+        echo "DO_NOTARIZE=$DO_NOTARIZE" | tee -a $GITHUB_ENV
+
         echo "DO_UPLOAD_SYMBOLS=$DO_UPLOAD_SYMBOLS" >> $GITHUB_ENV
         echo "DO_UPLOAD_SYMBOLS: $DO_UPLOAD_SYMBOLS"
         echo "SENTRY_PROJECT=$SENTRY_PROJECT" >> $GITHUB_ENV
@@ -198,32 +215,32 @@ jobs:
     - name: Restore ccache
       uses: ./muse/.github/actions/ccache-restore
       with:
-        flavour: ${{ env.FLAVOUR }}
-
-    - name: Register gcc problem matcher
-      run: echo "::add-matcher::.github/problem_matchers/gcc.json"
+        flavour: ${{ env.FLAVOUR }}-${{ matrix.arch }}
 
     - name: Install Qt
       uses: musescore/muse_framework/.github/actions/install-qt@main
       with:
-        host: ${{ matrix.qt_host }}
-        arch: ${{ matrix.qt_arch }}
+        host: 'mac'
+        arch: 'clang_64'
         modules: 'qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d'
-        cache: ${{ github.event_name != 'pull_request' }}
+        # All three targets use the same Qt package.
+        cache: ${{ github.event_name != 'pull_request' && matrix.arch == 'arm64' }}
 
     - name: Setup environment
       if: env.DO_BUILD == 'true'
       run: |
-        bash ${CI_DIR}/linux/setup.sh
+        bash ${CI_DIR}/macos/setup.sh
 
     - name: Build
       id: build
       if: env.DO_BUILD == 'true'
+      env:
+        OSX_ARCHITECTURES: ${{ matrix.osx_arch }}
       run: |
         C_URL=${SENTRY_URL}; if [ -z "$C_URL" ]; then C_URL="''"; fi
         C_URL_PV=${SENTRY_PLUGIN_VALIDATION_URL}; if [ -z "$C_URL_PV" ]; then C_URL_PV="''"; fi
         source $HOME/build_tools/environment.sh
-        cmake -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/linux/ci_build.cmake
+        cmake -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/macos/ci_build.cmake
 
     # Right after the build, so that nothing that fails later loses the cache
     - name: Save ccache
@@ -232,19 +249,21 @@ jobs:
       with:
         build-outcome: ${{ steps.build.outcome }}
 
-    - name: Check bundled deps are self-contained
-      if: env.DO_BUILD == 'true'
-      run: |
-        APP=$(find build.install -type f -name 'audacity4*' -path '*bin*' -print -quit)
-        bash ${CI_DIR}/linux/check_self_contained.sh "$APP"
-
     - name: Upload build for self-test
       if: env.DO_BUILD == 'true' && github.event_name != 'push'
       uses: actions/upload-artifact@v7
       with:
-        name: selftest-build-linux-${{ matrix.arch }}
+        name: selftest-build-macos-${{ matrix.arch }}
         path: ./build.install/
         retention-days: 1
+
+    # Use the binary in the build tree: macdeployqt strips the installed copy during install
+    - name: Generate dSYM
+      if: env.DO_UPLOAD_SYMBOLS == 'true'
+      run: |
+        cmake -DBIN=build.release/src/app/audacity.app/Contents/MacOS/audacity \
+              -DDSYM=build.release/audacity.dSYM \
+              -P muse/buildscripts/ci/macos/generate_dsym.cmake
 
     - name: Upload debug files
       if: env.DO_UPLOAD_SYMBOLS == 'true'
@@ -253,15 +272,27 @@ jobs:
         SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         SENTRY_ORG: sentry
       run: |
-        APP_BIN=$(find build.release/src/app/ -type f -name 'audacity4portable*' -print -quit)
-        if [ -z "$APP_BIN" ]; then echo "error: app binary not found"; exit 1; fi
-
-        cmake -DFILES="$APP_BIN" -P muse/buildscripts/ci/tools/sentry/upload_debug_files.cmake
+        FILES="build.release/audacity.dSYM/Contents/Resources/DWARF/audacity;build.release/src/app/audacity.app/Contents/MacOS/audacity"
+        for LIB in build.install/audacity.app/Contents/Frameworks/*.dylib; do
+          FILES="${FILES};${LIB}"
+        done
+        cmake -DFILES="${FILES}" -P muse/buildscripts/ci/tools/sentry/upload_debug_files.cmake
 
     - name: Package
+      env:
+        SIGN_CERTIFICATE_ENCRYPT_SECRET: ${{ secrets.MAC_SIGN_CERTIFICATE_ENCRYPT_SECRET }}
+        SIGN_CERTIFICATE_PASSWORD: ${{ secrets.MAC_SIGN_CERTIFICATE_PASSWORD }}
       if: env.DO_BUILD == 'true' && github.event_name != 'push'
       run: |
-        cmake -DPACKARCH=${{ matrix.arch }} -P ${CI_DIR}/linux/package.cmake
+        source $HOME/build_tools/environment.sh
+        cmake -DPACKARCH=${{ matrix.arch }} -P ${CI_DIR}/macos/package.cmake
+
+    - name: Notarize
+      if: env.DO_NOTARIZE == 'true'
+      run: |
+        USER=${{ secrets.APPLE_USERNAME }}; if [ -z "$USER" ]; then USER=""; fi
+        PW=${{ secrets.APPLE_PASSWORD }}; if [ -z "$PW" ]; then PW=""; fi
+        bash ./muse/buildscripts/ci/macos/notarize.sh -u $USER -p $PW
 
     - name: Checksum
       if: env.DO_BUILD == 'true' && github.event_name != 'push'
@@ -275,102 +306,53 @@ jobs:
         name: ${{ env.UPLOAD_ARTIFACT_NAME }}
         path: ./build.artifacts/
 
-    - name: Prepare for the unit tests
-      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-      run: |
-        # For the FFmpeg metadata tests
-        sudo apt-get install -y --no-install-recommends ffmpeg
-        # A capture device for the audio tests: PortAudio ignores ALSA's
-        # predefined "null" device, but not an alias of it.
-        echo 'pcm.test_null { type null }' >> ~/.asoundrc
-
     # After the artifacts are saved: a failed test makes the job red, but loses nothing
     - name: Run unit tests
       # A failed test doesn't stop a release yet
       continue-on-error: ${{ env.FLAVOUR == 'release' }}
-      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch != 'x86_64' }}
       shell: bash
       run: bash ./muse/buildscripts/ci/tools/run_unit_tests.sh build.release
     - name: Upload test results
-      if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch != 'x86_64' }}
       uses: actions/upload-artifact@v7
       with:
-        name: au4_test_results_linux_${{ matrix.arch }}
+        name: au4_test_results_macos_${{ matrix.arch }}
         path: build.release/**/test-results*
         if-no-files-found: warn
 
   plugin-registration-self-test:
-    needs: au4_build_linux
+    needs: au4_build_macos
     if: ${{ !cancelled() && github.event_name != 'push' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: ubuntu-24.04,     arch: x86_64,  qt_host: linux,       qt_arch: linux_gcc_64 }
-          - { runner: ubuntu-24.04-arm, arch: aarch64, qt_host: linux_arm64, qt_arch: linux_gcc_arm64 }
-    runs-on: ${{ matrix.runner }}
+        arch: ${{ github.event_name == 'pull_request' && fromJson('["arm64"]') || fromJson('["universal","arm64","x86_64"]') }}
+    runs-on: macos-26
     steps:
-    - name: Clone repository
-      uses: actions/checkout@v7
-      with:
-        repository: ${{ inputs.app_repo || job.workflow_repository }}
-        ref: ${{ inputs.app_ref || job.workflow_sha }}
-        persist-credentials: false
-
-    - name: Setup environment
-      run: |
-        bash ${CI_DIR}/linux/setup.sh
-
     - name: Install Qt
       uses: musescore/muse_framework/.github/actions/install-qt@main
       with:
-        host: ${{ matrix.qt_host }}
-        arch: ${{ matrix.qt_arch }}
+        host: 'mac'
+        arch: 'clang_64'
         modules: 'qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d'
 
     - name: Download build artifact
       uses: actions/download-artifact@v8
       with:
-        name: selftest-build-linux-${{ matrix.arch }}
+        name: selftest-build-macos-${{ matrix.arch }}
         path: ./build.install
 
     - name: Run plugin registration app self-test
       env:
         ASAN_OPTIONS: detect_leaks=0:new_delete_type_mismatch=0
       run: |
-        source $HOME/build_tools/environment.sh
-        export LD_LIBRARY_PATH="./build.install/lib:${LD_LIBRARY_PATH}"
-        find ./build.install/bin/ -type f -exec chmod +x {} +
-        APP_BIN=$(find "./build.install/bin/" -type f -name "audacity4portable*" -print -quit)
-        QT_QPA_PLATFORM=minimal:enable_fonts "$APP_BIN" --plugin-registration-self-test
+        chmod +x ./build.install/audacity.app/Contents/MacOS/audacity
+        ./build.install/audacity.app/Contents/MacOS/audacity --plugin-registration-self-test
 
-  testflow:
-    needs: au4_build_linux
-    permissions:  
-      actions: read  
-      contents: read
-    # Stable builds have testflow compiled out, so there is nothing to run
-    if: >-
-      !cancelled()
-      && github.event_name != 'push'
-      && (inputs.build_mode || github.event.inputs.build_mode || 'devel') != 'stable'
-    uses: ./.github/workflows/au4_testflow.yml
-    with:
-      app_repo: ${{ inputs.app_repo || '' }}
-      app_ref: ${{ inputs.app_ref || '' }}
-
-
-  delete-selftest-artifacts:
-    # Only the self-test job uses this artifact, testflow takes the packaged one
-    needs: [plugin-registration-self-test]
-    if: always() && github.event_name != 'push'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        arch: [x86_64, aarch64]
-    steps:
     - name: Delete self-test artifact
+      if: always()
       uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118 # v6.0.0
       with:
         failOnError: false
-        name: selftest-build-linux-${{ matrix.arch }}
+        name: selftest-build-macos-${{ matrix.arch }}
