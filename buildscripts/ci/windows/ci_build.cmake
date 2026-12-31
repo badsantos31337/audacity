@@ -12,11 +12,12 @@ set(CMAKE_WRAPPER "${CMAKE_CURRENT_LIST_DIR}/cmake_wrapper.bat")
 
 # --fresh: values cached by a previous configuration must not be left behind
 execute_process(
-    COMMAND "${CMAKE_WRAPPER}" --fresh --preset ci-windows
+    COMMAND "${CMAKE_WRAPPER}" --fresh --preset ci-windows${PRESET_SUFFIX}
         -DAU4_BUILD_MODE=${APP_BUILD_MODE}
         -DCMAKE_BUILD_NUMBER=${BUILD_NUMBER}
         -DAU4_REVISION=${BUILD_REVISION}
         ${DEBUG_INFO_ARGS}
+        ${UNIT_TESTS_ARGS}
         "-DMUSE_MODULE_DIAGNOSTICS_CRASHREPORT_URL=${CRASH_REPORT_URL}"
         "-DMUSE_MODULE_AUDIOPLUGINS_CRASHREPORT_URL=${AUDIOPLUGINS_CRASHREPORT_URL}"
     COMMAND_ERROR_IS_FATAL ANY

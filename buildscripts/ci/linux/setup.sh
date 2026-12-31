@@ -36,6 +36,7 @@ apt_packages_basic=(
   file
   git
   lcov # for code coverage
+  lld # the app with the sanitizers is too big for the default linker on arm64
   pkg-config
   software-properties-common # installs `add-apt-repository`
   unzip

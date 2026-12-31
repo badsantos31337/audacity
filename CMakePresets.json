@@ -48,7 +48,7 @@
     },
     {
       "name": "ci-base",
-      "description": "Common settings for CI builds. Expects Qt to be on the PATH.",
+      "description": "Common settings for CI builds. Expects Qt to be on the PATH. Limits the number of link jobs, because linking many tests at once can exhaust the memory of the runner.",
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build.release",
@@ -56,7 +56,22 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "MUSE_ENABLE_UNIT_TESTS": "OFF",
-        "MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT": "ON"
+        "MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT": "ON",
+        "CMAKE_JOB_POOLS": "link=2",
+        "CMAKE_JOB_POOL_LINK": "link"
+      }
+    },
+    {
+      "name": "ci-checks",
+      "description": "Checks for pull requests and merges: the whole app and its unit tests in one build, optimized, with asserts and sanitizers. Not for users.",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1",
+        "MUSE_COMPILE_ASAN": "ON",
+        "MUSE_COMPILE_ASSERTS": "ON",
+        "MUSE_COMPILE_UBSAN": "ON",
+        "MUSE_COMPILE_UBSAN_RECOVER": "ON"
       }
     },
     {
@@ -65,7 +80,22 @@
       "inherits": "ci-base",
       "cacheVariables": {
         "AU4_BUILD_CONFIGURATION": "app-portable",
-        "CMAKE_SKIP_RPATH": "ON"
+        "CMAKE_SKIP_RPATH": "ON",
+        "MUSE_ENABLE_UNIT_TESTS": "ON",
+        "MUSE_ENABLE_FRAMEWORK_UNIT_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "ci-linux-appimage-checks",
+      "displayName": "CI Linux AppImage checks",
+      "description": "The app with the sanitizers is too big for the default linker on arm64",
+      "inherits": [
+        "ci-checks",
+        "ci-linux-appimage"
+      ],
+      "cacheVariables": {
+        "CMAKE_EXE_LINKER_FLAGS": "-fuse-ld=lld",
+        "CMAKE_SHARED_LINKER_FLAGS": "-fuse-ld=lld"
       }
     },
     {
@@ -74,14 +104,41 @@
       "description": "Set OSX_ARCHITECTURES to override the default architectures.",
       "inherits": "ci-base",
       "cacheVariables": {
-        "CMAKE_OSX_ARCHITECTURES": "$env{OSX_ARCHITECTURES}"
+        "CMAKE_OSX_ARCHITECTURES": "$env{OSX_ARCHITECTURES}",
+        "MUSE_ENABLE_UNIT_TESTS": "ON",
+        "MUSE_ENABLE_FRAMEWORK_UNIT_TESTS": "OFF"
       }
+    },
+    {
+      "name": "ci-macos-checks",
+      "displayName": "CI macOS checks",
+      "inherits": [
+        "ci-checks",
+        "ci-macos"
+      ]
     },
     {
       "name": "ci-windows",
       "displayName": "CI Windows",
       "description": "Expects the Visual Studio environment to be set up.",
-      "inherits": "ci-base"
+      "inherits": "ci-base",
+      "cacheVariables": {
+        "MUSE_ENABLE_UNIT_TESTS": "ON",
+        "MUSE_ENABLE_FRAMEWORK_UNIT_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "ci-windows-checks",
+      "displayName": "CI Windows checks",
+      "description": "MSVC does not have UBSan. SetupBuildEnvironment.cmake sets the optimization flags.",
+      "inherits": [
+        "ci-checks",
+        "ci-windows"
+      ],
+      "cacheVariables": {
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "",
+        "MUSE_COMPILE_UBSAN": "OFF"
+      }
     },
     {
       "name": "ci-utest",
