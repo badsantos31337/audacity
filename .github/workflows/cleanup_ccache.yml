@@ -3,7 +3,7 @@ name: 'Cleanup: CCache'
 on:
   workflow_dispatch:
   schedule:
-    - cron: '30 5 * * *' # Run after the nightly builds.
+    - cron: '30 * * * *' # Pull requests and merges save caches all day
 
 jobs:
   cleanup_ccache:
