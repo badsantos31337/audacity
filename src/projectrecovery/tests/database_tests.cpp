@@ -25,7 +25,7 @@ protected:
         TestProject project;
         project.tracks.push_back({ "Voice", 44100, { { "Take 1", 0, { { 1, 1000 } } } } });
         writeProjectFile(path, project);
-        ASSERT_TRUE(m_db.open(muse::io::path_t(path.string()), Database::Mode::ReadOnly));
+        ASSERT_TRUE(m_db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadOnly));
     }
 
     void TearDown() override
