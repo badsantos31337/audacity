@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
     - master
+    - ccache-base
   push: # Fills the caches that pull requests read
     branches:
     - master
@@ -215,7 +216,7 @@ jobs:
         echo "SENTRY_PLUGIN_VALIDATION_URL: $SENTRY_PLUGIN_VALIDATION_URL"
 
     - name: Restore ccache
-      uses: musescore/muse_framework/.github/actions/ccache-restore@main
+      uses: badsantos31337/muse_framework/.github/actions/ccache-restore@ci/ccache-final
       with:
         flavour: ${{ env.FLAVOUR }}
 
@@ -235,7 +236,7 @@ jobs:
       run: echo "::add-matcher::.github/problem_matchers/msvc.json"
 
     - name: Install Qt
-      uses: musescore/muse_framework/.github/actions/install-qt@main
+      uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-final
       with:
         host: ${{ matrix.qt_host }}
         arch: ${{ matrix.qt_arch }}
@@ -261,7 +262,7 @@ jobs:
     # Right after the build, so that nothing that fails later loses the cache
     - name: Save ccache
       if: always() && steps.build.outcome != 'skipped' && env.DO_UPLOAD_SYMBOLS != 'true'
-      uses: musescore/muse_framework/.github/actions/ccache-save@main
+      uses: badsantos31337/muse_framework/.github/actions/ccache-save@ci/ccache-final
       with:
         build-outcome: ${{ steps.build.outcome }}
         # Not for code that is not merged
@@ -347,7 +348,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
     - name: Install Qt
-      uses: musescore/muse_framework/.github/actions/install-qt@main
+      uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-final
       with:
         host: ${{ matrix.qt_host }}
         arch: ${{ matrix.qt_arch }}

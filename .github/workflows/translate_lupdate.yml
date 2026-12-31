@@ -31,7 +31,7 @@ jobs:
           echo "LUPDATE_ARGS=$LUPDATE_ARGS" | tee -a $GITHUB_ENV
 
       - name: Install Qt
-        uses: musescore/muse_framework/.github/actions/install-qt@main
+        uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-final
         with:
           host: "linux"
           arch: "linux_gcc_64"

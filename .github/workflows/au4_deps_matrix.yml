@@ -56,7 +56,7 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install Qt
-        uses: musescore/muse_framework/.github/actions/install-qt@main
+        uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-final
         with:
           host: ${{ matrix.qt_host }}
           arch: ${{ matrix.qt_arch }}

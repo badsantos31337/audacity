@@ -72,7 +72,7 @@ jobs:
 
       - name: Install Qt for lrelease
         if: steps.configure.outputs.DO_PUSH_TO_S3 == 'true'
-        uses: musescore/muse_framework/.github/actions/install-qt@main
+        uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-final
         with:
           host: "linux"
           arch: "linux_gcc_64"
