@@ -40,8 +40,8 @@ protected:
     muse::RetVal<Inspection> inspect(const std::filesystem::path& path) const
     {
         InspectionOptions options;
-        options.workDir = muse::io::path_t((m_dir / "work").string());
-        return ProjectInspector().inspect(muse::io::path_t(path.string()), options);
+        options.workDir = muse::io::path_t((m_dir / "work").generic_string());
+        return ProjectInspector().inspect(muse::io::path_t(path.generic_string()), options);
     }
 
     std::filesystem::path m_dir;
@@ -151,7 +151,7 @@ TEST_F(ProjectInspectorTests, RowsThatNoDocumentReferencesAreOrphans)
     writeAutosave(path, autosave);
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.exec("INSERT INTO sampleblocks(blockid, sampleformat, summin, summax, sumrms, summary256, summary64k, samples)"
                             " VALUES(8, 262159, 0, 0, 0, x'', x'', x''), (9, 262159, 0, 0, 0, x'', x'', x'');"));
     }
@@ -252,7 +252,7 @@ TEST_F(ProjectInspectorTests, DocumentThatDoesNotDecode)
     writeProjectFile(path, twoClipProject(true, true));
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.exec("UPDATE project SET doc = substr(doc, 1, length(doc) / 2);"));
     }
 
@@ -275,7 +275,7 @@ TEST_F(ProjectInspectorTests, FileWithoutDocument)
     writeProjectFile(path, twoClipProject(true, true));
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.exec("DELETE FROM project;"));
     }
 
@@ -303,7 +303,7 @@ TEST_F(ProjectInspectorTests, BlocksOfCutLinesAreNotReferenced)
     const BinaryXml binary = encodeBinaryXml(document);
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.query("UPDATE project SET dict = ?1, doc = ?2 WHERE id = 1;", { binary.dict, binary.doc }));
     }
 
@@ -338,7 +338,7 @@ TEST_F(ProjectInspectorTests, AMissingBlockAfterTheEndOfItsSequenceHasNoLength)
     const BinaryXml binary = encodeBinaryXml(document);
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.query("UPDATE project SET dict = ?1, doc = ?2 WHERE id = 1;", { binary.dict, binary.doc }));
     }
 
@@ -358,7 +358,7 @@ TEST_F(ProjectInspectorTests, AChangeOfTheOriginalAfterTheCopyIsSeen)
     const auto path = file("changing.aup4");
     writeProjectFile(path, twoClipProject(true, true));
     WorkingCopy copy;
-    ASSERT_TRUE(copy.prepare(muse::io::path_t(path.string()), muse::io::path_t((m_dir / "work").string())));
+    ASSERT_TRUE(copy.prepare(muse::io::path_t(path.generic_string()), muse::io::path_t((m_dir / "work").generic_string())));
     EXPECT_FALSE(copy.originalChanged());
 
     //! [WHEN] Another program writes to the original
@@ -375,7 +375,7 @@ TEST_F(ProjectInspectorTests, AnAutosaveRowThatCannotBeReadIsNotReplacedByThePro
     writeProjectFile(path, twoClipProject(true, true));
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.exec("DROP TABLE autosave; CREATE TABLE autosave(id INTEGER PRIMARY KEY, dict BLOB);"
                             " INSERT INTO autosave(id, dict) VALUES(1, x'00');"));
     }
@@ -395,7 +395,7 @@ TEST_F(ProjectInspectorTests, AFileOfAnotherApplicationIsNotAnAudacityProject)
     writeProjectFile(path, twoClipProject(true, true));
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.exec("PRAGMA application_id = 0;"));
     }
 
@@ -411,7 +411,7 @@ TEST_F(ProjectInspectorTests, AProjectOfANewerSchemaIsNotSupported)
     writeProjectFile(path, twoClipProject(true, true));
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.exec("PRAGMA user_version = " + std::to_string(ProjectSchemaVersion.GetPacked() + 1) + ";"));
     }
 
@@ -433,8 +433,8 @@ TEST_F(ProjectInspectorTests, AWorkFolderThatHoldsTheOriginalLeavesTheOriginal)
 
     //! [WHEN] It is inspected
     InspectionOptions options;
-    options.workDir = muse::io::path_t(m_dir.string());
-    const muse::RetVal<Inspection> inspection = ProjectInspector().inspect(muse::io::path_t(path.string()), options);
+    options.workDir = muse::io::path_t(m_dir.generic_string());
+    const muse::RetVal<Inspection> inspection = ProjectInspector().inspect(muse::io::path_t(path.generic_string()), options);
 
     //! [THEN] The copy goes to a folder of its own, and the original and its -wal file stay as they are
     ASSERT_TRUE(inspection.ret) << inspection.ret.toString();
@@ -466,7 +466,7 @@ TEST_F(ProjectInspectorTests, AProjectElementWithoutTheVersionsThatAudacityReads
         const BinaryXml binary = encodeBinaryXml(document);
         {
             Database db;
-            ASSERT_TRUE(db.open(muse::io::path_t(path.string()), Database::Mode::ReadWrite));
+            ASSERT_TRUE(db.open(muse::io::path_t(path.generic_string()), Database::Mode::ReadWrite));
             ASSERT_TRUE(db.query("UPDATE project SET dict = ?1, doc = ?2 WHERE id = 1;", { binary.dict, binary.doc }));
         }
 
