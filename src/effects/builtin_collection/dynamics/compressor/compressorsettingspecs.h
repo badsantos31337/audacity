@@ -16,3 +16,5 @@ struct CompressorSettingSpecs
     static std::vector<SettingSpec<Settings> > specs();
 };
 }
+
+namespace ccache_exp { inline constexpr int L12909_3 = 3; }

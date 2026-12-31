@@ -231,3 +231,5 @@ void BuiltinCollectionLoader::init()
     qmlRegisterType<Stopwatch>("Audacity.BuiltinEffectsCollection", 1, 0, "Stopwatch");
     qmlRegisterType<DynamicsPlayStateModel>("Audacity.BuiltinEffectsCollection", 1, 0, "DynamicsPlayStateModel");
 }
+
+namespace ccache_exp { inline constexpr int L12909_7 = 7; }

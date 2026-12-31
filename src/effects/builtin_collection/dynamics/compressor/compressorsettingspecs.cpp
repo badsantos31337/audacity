@@ -56,3 +56,5 @@ std::vector<SettingSpec<CompressorSettings> > CompressorSettingSpecs::specs()
     };
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_2 = 2; }

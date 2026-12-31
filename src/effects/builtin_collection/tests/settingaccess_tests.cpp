@@ -99,3 +99,5 @@ TEST(SettingAccessTests, AdjustsTheValueOnceItIsInTheRange)
     EXPECT_EQ(settings.stages, 2);
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_13 = 13; }

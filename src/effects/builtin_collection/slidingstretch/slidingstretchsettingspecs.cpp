@@ -38,3 +38,5 @@ std::vector<SettingSpec<SlidingStretchEffectParams> > SlidingStretchSettingSpecs
     };
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_11 = 11; }

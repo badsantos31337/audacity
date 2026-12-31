@@ -83,3 +83,5 @@ private:
     virtual QList<QObject*> doCreateModels(QObject* parent, int instanceId) const = 0;
 };
 }
+
+namespace ccache_exp { inline constexpr int L12909_0 = 0; }

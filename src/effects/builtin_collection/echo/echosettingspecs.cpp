@@ -23,3 +23,5 @@ std::vector<SettingSpec<EchoSettings> > EchoSettingSpecs::specs()
     };
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_6 = 6; }

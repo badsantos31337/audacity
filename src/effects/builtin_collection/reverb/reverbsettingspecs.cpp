@@ -54,3 +54,5 @@ std::vector<SettingSpec<ReverbSettings> > ReverbSettingSpecs::specs()
     };
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_9 = 9; }

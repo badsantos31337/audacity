@@ -48,3 +48,5 @@ std::vector<SettingSpec<LimiterSettings> > LimiterSettingSpecs::specs()
     };
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_4 = 4; }

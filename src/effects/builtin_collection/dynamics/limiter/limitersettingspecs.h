@@ -16,3 +16,5 @@ struct LimiterSettingSpecs
     static std::vector<SettingSpec<Settings> > specs();
 };
 }
+
+namespace ccache_exp { inline constexpr int L12909_5 = 5; }

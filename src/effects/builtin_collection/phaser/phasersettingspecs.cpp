@@ -46,3 +46,5 @@ std::vector<SettingSpec<EffectPhaserSettings> > PhaserSettingSpecs::specs()
     };
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_8 = 8; }

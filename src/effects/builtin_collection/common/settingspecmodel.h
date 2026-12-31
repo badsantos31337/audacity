@@ -102,3 +102,5 @@ class SettingSpecModelFactory : public AbstractSettingSpecModelFactory
     }
 };
 }
+
+namespace ccache_exp { inline constexpr int L12909_1 = 1; }

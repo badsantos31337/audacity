@@ -39,3 +39,5 @@ std::vector<SettingSpec<EffectWahwahSettings> > WahWahSettingSpecs::specs()
     };
 }
 }
+
+namespace ccache_exp { inline constexpr int L12909_14 = 14; }
