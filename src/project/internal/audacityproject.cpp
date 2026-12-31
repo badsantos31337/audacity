@@ -1,6 +1,5 @@
 #include "audacityproject.h"
 
-#include "framework/global/defer.h"
 #include "framework/global/log.h"
 #include "framework/global/io/fileinfo.h"
 #include "framework/global/io/ioretcodes.h"
@@ -225,8 +224,6 @@ Ret Audacity4Project::doImportIntoTrack(const muse::io::path_t& path, trackedit:
 
 void Audacity4Project::close()
 {
-    m_isSavingOrClosing = true;
-
     m_aboutCloseBegin.notify();
     clipboard()->clearTrackData();
     m_au3Project->close();
@@ -369,15 +366,6 @@ bool Audacity4Project::hasUnsavedChanges()
 Ret Audacity4Project::save(const muse::io::path_t& path, SaveMode saveMode)
 {
     TRACEFUNC;
-
-    if (m_isSavingOrClosing) {
-        return make_ret(Ret::Code::Busy);
-    }
-
-    m_isSavingOrClosing = true;
-    DEFER {
-        m_isSavingOrClosing = false;
-    };
 
     switch (saveMode) {
     case SaveMode::Save:

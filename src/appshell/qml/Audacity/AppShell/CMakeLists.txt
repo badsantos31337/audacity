@@ -65,7 +65,6 @@ qt_add_qml_module(appshell_qml
         FirstLaunchSetup/WorkspaceLayoutPage.qml
         FirstLaunchSetup/SigninAudiocomPage.qml
         FirstLaunchSetup/AppUpdatesAndUsageInfoPage.qml
-        GenericProgressDialog.qml
         SigninAudiocomDialog.qml
         HomePage/CloudItem.qml
         HomePage/HomeMenu.qml
