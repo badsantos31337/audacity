@@ -232,5 +232,3 @@ muse::Ret EffectsActionsController::openPluginManager()
     interactive()->open(PLUGIN_MANAGER_URI);
     return make_ok();
 }
-
-namespace { [[maybe_unused]] int ccacheExpSecond = 1; }

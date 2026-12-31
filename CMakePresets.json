@@ -58,8 +58,7 @@
         "MUSE_ENABLE_UNIT_TESTS": "OFF",
         "MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT": "ON",
         "CMAKE_JOB_POOLS": "link=2",
-        "CMAKE_JOB_POOL_LINK": "link",
-        "MUSE_ENABLE_FRAMEWORK_UNIT_TESTS": "OFF"
+        "CMAKE_JOB_POOL_LINK": "link"
       }
     },
     {
@@ -71,7 +70,8 @@
         "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O1 -g1",
         "MUSE_COMPILE_ASAN": "ON",
         "MUSE_COMPILE_ASSERTS": "ON",
-        "MUSE_COMPILE_UBSAN": "ON"
+        "MUSE_COMPILE_UBSAN": "ON",
+        "MUSE_COMPILE_UBSAN_RECOVER": "ON"
       }
     },
     {
@@ -81,7 +81,8 @@
       "cacheVariables": {
         "AU4_BUILD_CONFIGURATION": "app-portable",
         "CMAKE_SKIP_RPATH": "ON",
-        "MUSE_ENABLE_UNIT_TESTS": "ON"
+        "MUSE_ENABLE_UNIT_TESTS": "ON",
+        "MUSE_ENABLE_FRAMEWORK_UNIT_TESTS": "OFF"
       }
     },
     {
@@ -104,7 +105,8 @@
       "inherits": "ci-base",
       "cacheVariables": {
         "CMAKE_OSX_ARCHITECTURES": "$env{OSX_ARCHITECTURES}",
-        "MUSE_ENABLE_UNIT_TESTS": "ON"
+        "MUSE_ENABLE_UNIT_TESTS": "ON",
+        "MUSE_ENABLE_FRAMEWORK_UNIT_TESTS": "OFF"
       }
     },
     {
@@ -121,7 +123,8 @@
       "description": "Expects the Visual Studio environment to be set up.",
       "inherits": "ci-base",
       "cacheVariables": {
-        "MUSE_ENABLE_UNIT_TESTS": "ON"
+        "MUSE_ENABLE_UNIT_TESTS": "ON",
+        "MUSE_ENABLE_FRAMEWORK_UNIT_TESTS": "OFF"
       }
     },
     {

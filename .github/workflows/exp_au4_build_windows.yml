@@ -23,8 +23,14 @@ on:
         description: 'Upload symbols and dumps to Sentry (choose a project): au4(default for stable build), au4-sandbox'
         required: false
         default: ''
+      app_ref:
+        description: 'What to build instead of the chosen branch, for example refs/pull/123/head for a pull request'
+        required: false
+        default: ''
       flavour:
         description: 'checks (sanitizers, for pull requests and merges) or release'
+        type: choice
+        options: [release, checks]
         required: false
         default: 'release'
 
@@ -72,9 +78,10 @@ on:
         default: 'release'
 
 concurrency:
-  # A newer run on the same ref cancels the one in progress. Keyed by the calling
-  # workflow too, so a '[AU4] Build: All' run and a direct run do not cancel each other.
-  group: ${{ github.workflow }}-au4_build_windows-${{ github.ref }}-${{ github.event.issue.number }}
+  # A newer run of the same pull request cancels the one in progress. Keyed by the calling
+  # workflow too, so a '[AU4] Build: All' run and a direct run do not replace each other,
+  # and by the event, so that merges do not replace waiting nightly and manual builds.
+  group: ${{ github.workflow }}-au4_build_windows-${{ github.event_name }}-${{ github.ref }}-${{ github.event.issue.number }}
   # When merges come in a row, the build in progress is finished and only the latest one waits
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -123,6 +130,7 @@ jobs:
         ADD_INFO="_${GITHUB_REF#refs/heads/}"
         if [ "${{ github.event_name }}" == "schedule" ] && [ "${{ github.event.schedule }}" == "0 5 */1 */1 *" ]; then ADD_INFO="_${{ env.CURRENT_RELEASE_BRANCH }}"; fi
         if [ "${{ github.event_name }}" == "pull_request" ]; then ADD_INFO="_${{ github.event.pull_request.number }}_${pull_request_title}"; fi
+        if [ "$FLAVOUR" == "checks" ]; then ADD_INFO="_checks${ADD_INFO}"; fi # with sanitizers, not for users
 
         BUILD_MODE=${{ inputs.build_mode || github.event.inputs.build_mode }}
 
@@ -209,7 +217,7 @@ jobs:
         echo "SENTRY_PLUGIN_VALIDATION_URL: $SENTRY_PLUGIN_VALIDATION_URL"
 
     - name: Restore ccache
-      uses: ./muse/.github/actions/ccache-restore
+      uses: badsantos31337/muse_framework/.github/actions/ccache-restore@ci/ccache-matrix
       with:
         flavour: ${{ env.FLAVOUR }}
 
@@ -229,12 +237,12 @@ jobs:
       run: echo "::add-matcher::.github/problem_matchers/msvc.json"
 
     - name: Install Qt
-      uses: musescore/muse_framework/.github/actions/install-qt@main
+      uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-matrix
       with:
         host: ${{ matrix.qt_host }}
         arch: ${{ matrix.qt_arch }}
         modules: 'qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d'
-        cache: ${{ github.event_name != 'pull_request' }}
+        cache: ${{ github.event_name == 'push' }}
 
     - name: Setup environment
       if: env.DO_BUILD == 'true'
@@ -250,14 +258,16 @@ jobs:
         C_URL=${SENTRY_URL}; if [ -z "$C_URL" ]; then C_URL="''"; fi
         C_URL_PV=${SENTRY_PLUGIN_VALIDATION_URL}; if [ -z "$C_URL_PV" ]; then C_URL_PV="''"; fi
         source /c/build_tools/environment.sh
-        cmake -DBUILD_MODE=${BUILD_MODE} -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/windows/ci_build.cmake
+        cmake -DFLAVOUR=${FLAVOUR} -DBUILD_MODE=${BUILD_MODE} -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL=$C_URL -DAUDIOPLUGINS_CRASHREPORT_URL=$C_URL_PV -P ${CI_DIR}/windows/ci_build.cmake
 
     # Right after the build, so that nothing that fails later loses the cache
     - name: Save ccache
       if: always() && steps.build.outcome != 'skipped' && env.DO_UPLOAD_SYMBOLS != 'true'
-      uses: ./muse/.github/actions/ccache-save
+      uses: badsantos31337/muse_framework/.github/actions/ccache-save@ci/ccache-matrix
       with:
         build-outcome: ${{ steps.build.outcome }}
+        # Not for code that is not merged
+        save: ${{ !inputs.app_ref }}
 
     - name: Add the ASan runtime
       if: env.FLAVOUR == 'checks' && github.event_name != 'push'
@@ -310,11 +320,15 @@ jobs:
 
     # After the artifacts are saved: a failed test makes the job red, but loses nothing
     - name: Run unit tests
+      id: tests
       # A failed test doesn't stop a release yet
       continue-on-error: ${{ env.FLAVOUR == 'release' }}
       if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       shell: bash
       run: bash ./muse/buildscripts/ci/tools/run_unit_tests.sh build.release
+    - name: Warn about failed tests
+      if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
+      run: echo "::warning::Unit tests failed, see the 'Run unit tests' step"
     - name: Upload test results
       if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       uses: actions/upload-artifact@v7
@@ -335,7 +349,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
     - name: Install Qt
-      uses: musescore/muse_framework/.github/actions/install-qt@main
+      uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-matrix
       with:
         host: ${{ matrix.qt_host }}
         arch: ${{ matrix.qt_arch }}

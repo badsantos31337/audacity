@@ -4,16 +4,20 @@
 # - BUILD_MODE:     devel, nightly, testing or stable (required)
 # - BUILD_NUMBER:   (required)
 # - BUILD_REVISION: defaults to the revision that is checked out
+# - FLAVOUR:        release (default) or checks: for pull requests and merges, with sanitizers
 #
 # Also sets:
 # - APP_BUILD_MODE: the value of AU4_BUILD_MODE for this build mode
 # - APP_SUFFIX:     distinguishes the build modes in the names of installed files
+# - UNIT_TESTS_ARGS: CMake arguments to leave out the unit tests, if BUILD_UNIT_TESTS is OFF
 # - DEBUG_INFO_ARGS: CMake arguments for release builds, to omit unneeded debug information
-# - PRESET_SUFFIX:  "-checks" when the FLAVOUR environment variable is "checks", see CMakePresets.json
+# - PRESET_SUFFIX:  "-checks" for the checks flavour, see CMakePresets.json
 
 set(BUILD_MODE "" CACHE STRING "Build mode")
 set(BUILD_NUMBER "" CACHE STRING "Build number")
 set(BUILD_REVISION "" CACHE STRING "Build revision")
+set(FLAVOUR "release" CACHE STRING "Flavour: release, checks")
+option(BUILD_UNIT_TESTS "Build the unit tests together with the app" ON)
 
 if (NOT BUILD_NUMBER)
     message(FATAL_ERROR "not set BUILD_NUMBER")
@@ -47,9 +51,14 @@ else()
     message(FATAL_ERROR "BUILD_MODE not set or not valid: '${BUILD_MODE}'")
 endif()
 
+set(UNIT_TESTS_ARGS)
+if (NOT BUILD_UNIT_TESTS)
+    set(UNIT_TESTS_ARGS -DMUSE_ENABLE_UNIT_TESTS=OFF)
+endif()
+
 set(DEBUG_INFO_ARGS)
 set(PRESET_SUFFIX "")
-if ("$ENV{FLAVOUR}" STREQUAL "checks")
+if (FLAVOUR STREQUAL "checks")
     set(PRESET_SUFFIX "-checks")
 elseif ("$ENV{DO_UPLOAD_SYMBOLS}" STREQUAL "false")
     # Omit debug information to reduce the size of the compiler cache.
