@@ -193,3 +193,5 @@ inline muse::logger::Stream& operator<<(muse::logger::Stream& s, au::trackedit::
     }
     return s;
 }
+
+namespace ccache_exp { inline constexpr int popular = 1; }
