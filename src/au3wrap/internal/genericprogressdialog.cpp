@@ -33,6 +33,12 @@ GenericProgressDialog::~GenericProgressDialog()
 
 void GenericProgressDialog::open()
 {
+    if (!iocContext()) {
+        // There is no window to show the progress in, as in the unit tests: the operation goes on without it
+        m_openRequested = true;
+        return;
+    }
+
     using namespace std::chrono;
     const int elapsedMs = duration_cast<milliseconds>(steady_clock::now() - m_startTime).count();
 
