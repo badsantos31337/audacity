@@ -2402,3 +2402,5 @@ au::context::IPlaybackStatePtr TrackeditActionsController::playbackState() const
 {
     return globalContext()->playbackState();
 }
+
+namespace { [[maybe_unused]] int ccacheExpA0 = 0; }
