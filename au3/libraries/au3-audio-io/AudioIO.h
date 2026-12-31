@@ -316,7 +316,7 @@ public:
     bool mSoftwarePlaythrough;
     /// True if Sound Activated Recording is enabled
     /*! Read by a worker thread but unchanging during playback */
-    bool mPauseRec;
+    bool mPauseRec{ false };
     float mSilenceLevel;
     /*! Read by a worker thread but unchanging during playback */
     size_t mNumCaptureChannels;
