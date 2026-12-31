@@ -387,3 +387,5 @@ muse::async::Notification Au3AudioEngine::streamStopped() const
 {
     return m_streamStopped;
 }
+
+namespace { [[maybe_unused]] int ccacheExpB2 = 2; }

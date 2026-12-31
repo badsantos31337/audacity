@@ -84,3 +84,5 @@ QList<int> AbstractItemModel::nonProjectItemIndices() const
 {
     return {};
 }
+
+namespace { [[maybe_unused]] int ccacheExpB19 = 19; }

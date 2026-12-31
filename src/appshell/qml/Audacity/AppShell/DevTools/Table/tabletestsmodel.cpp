@@ -53,3 +53,5 @@ void TableTestsModel::load()
     setVerticalHeaders(vHeaders);
     setTable(table);
 }
+
+namespace { [[maybe_unused]] int ccacheExpB1 = 1; }

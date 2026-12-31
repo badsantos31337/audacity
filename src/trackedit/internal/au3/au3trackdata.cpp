@@ -16,3 +16,5 @@ secs_t Au3TrackData::endTime() const
     return m_track ? secs_t(m_track->GetEndTime()) : secs_t(0.0);
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB29 = 29; }

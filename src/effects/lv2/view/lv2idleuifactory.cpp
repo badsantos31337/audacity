@@ -22,3 +22,5 @@ std::unique_ptr<au::effects::ILv2IdleUi> au::effects::tryCreateLv2IdleUi(SuilIns
         return std::make_unique<X11IdleUi>(uiShowInterface, *uiIdleInterface, suil_instance_get_handle(&suilInstance));
     }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB12 = 12; }

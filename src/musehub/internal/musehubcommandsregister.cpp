@@ -38,3 +38,5 @@ const std::vector<CommandInfo>& MuseHubCommandsRegister::commandInfoList() const
     };
     return infos;
 }
+
+namespace { [[maybe_unused]] int ccacheExpB16 = 16; }

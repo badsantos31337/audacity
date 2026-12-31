@@ -750,3 +750,5 @@ bool SelectionViewController::isInExtendedSpectrogram(const spectrogram::Spectro
 {
     return hit.spectrogramY - m_resistancePx <= y && y <= hit.spectrogramY + hit.spectrogramHeight + m_resistancePx;
 }
+
+namespace { [[maybe_unused]] int ccacheExpB24 = 24; }

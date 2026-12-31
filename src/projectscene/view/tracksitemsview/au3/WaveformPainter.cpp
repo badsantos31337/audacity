@@ -286,3 +286,5 @@ std::unique_ptr<WaveClipListener> WaveformPainter::Clone() const
     return std::make_unique<WaveformPainter>();
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB23 = 23; }

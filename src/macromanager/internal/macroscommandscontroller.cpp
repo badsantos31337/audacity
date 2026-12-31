@@ -47,3 +47,5 @@ async::Promise<Ret> MacrosCommandsController::runMacro(const std::string& name)
 
     return runner()->run(*macro);
 }
+
+namespace { [[maybe_unused]] int ccacheExpB15 = 15; }

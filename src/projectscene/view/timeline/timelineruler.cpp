@@ -218,3 +218,5 @@ void TimelineRuler::setTimelineContext(TimelineContext* newContext)
     emit timelineContextChanged();
     updateView();
 }
+
+namespace { [[maybe_unused]] int ccacheExpB22 = 22; }

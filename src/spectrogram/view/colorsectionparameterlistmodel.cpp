@@ -175,3 +175,5 @@ bool ColorSectionParameterListModel::setData(const QModelIndex& index, const QVa
     return true;
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB28 = 28; }

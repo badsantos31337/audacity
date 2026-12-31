@@ -111,3 +111,5 @@ QString PaulstretchViewModel::timeResolutionUnitSymbol() const
 {
     return muse::qtrc("global", "s");
 }
+
+namespace { [[maybe_unused]] int ccacheExpB8 = 8; }

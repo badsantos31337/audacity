@@ -193,3 +193,5 @@ void UsageInfoService::sendOptOutRequest()
         }
     });
 }
+
+namespace { [[maybe_unused]] int ccacheExpB31 = 31; }

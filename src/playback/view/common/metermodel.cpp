@@ -219,3 +219,5 @@ QString MeterModel::description(PlaybackMeterDbRange::DbRange range) const
 
     return "";
 }
+
+namespace { [[maybe_unused]] int ccacheExpB17 = 17; }

@@ -264,3 +264,5 @@ void DynamicExportOptionsModel::reloadFromEditor()
     m_rows = std::move(newRows);
     endResetModel();
 }
+
+namespace { [[maybe_unused]] int ccacheExpB14 = 14; }

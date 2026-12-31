@@ -70,3 +70,5 @@ void ContextModuleContext::onDeinit()
     }
     m_globalContext->setCurrentProject(nullptr);
 }
+
+namespace { [[maybe_unused]] int ccacheExpB4 = 4; }

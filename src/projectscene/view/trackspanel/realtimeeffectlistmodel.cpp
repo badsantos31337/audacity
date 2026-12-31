@@ -377,3 +377,5 @@ void RealtimeEffectListModel::prop_setTrackEffectsActive(bool active)
     }
     realtimeEffectService()->setTrackEffectsActive(*tId, active);
 }
+
+namespace { [[maybe_unused]] int ccacheExpB25 = 25; }

@@ -780,3 +780,5 @@ muse::uicomponents::MenuItemList utils::realtimeEffectMenu(EffectMenuOrganizatio
     }
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB10 = 10; }

@@ -112,3 +112,5 @@ void PlaybackPreferencesModel::setPreservePitchAtSpeed(bool preserve)
 
     playbackConfiguration()->setPreservePitchAtSpeed(preserve);
 }
+
+namespace { [[maybe_unused]] int ccacheExpB18 = 18; }

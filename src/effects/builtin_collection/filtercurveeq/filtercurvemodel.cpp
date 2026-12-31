@@ -164,3 +164,5 @@ void FilterCurveModel::commitIfCompleted(bool completed)
     m_dragSnapshot.reset();
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB7 = 7; }

@@ -93,3 +93,5 @@ void RealtimeEffectPanelTrackSelection::setTrackId(std::optional<au::trackedit::
     m_selectedTrackIdChanged.notify();
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB21 = 21; }

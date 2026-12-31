@@ -22,3 +22,5 @@ muse::Ret ProjectRecoveryCommandsController::recoverProject()
     interactive()->open(PROJECT_RECOVERY_URI);
     return muse::make_ok();
 }
+
+namespace { [[maybe_unused]] int ccacheExpB20 = 20; }

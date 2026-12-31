@@ -66,3 +66,5 @@ void AbstractViewLauncher::hideRealtimeEffect(const RealtimeEffectStatePtr& stat
     }
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB9 = 9; }

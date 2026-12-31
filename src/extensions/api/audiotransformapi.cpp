@@ -85,3 +85,5 @@ QObject* AudioTransformApi::create(QObject* declaredLibrary, const QString& oper
     return transform;
 }
 } // namespace au::extensions
+
+namespace { [[maybe_unused]] int ccacheExpB13 = 13; }

@@ -239,3 +239,5 @@ void PlaybackToolBarRecordLevelItem::listenMainAudioInput(const bool listen)
         record()->audioInput()->recordSignalChanges().disconnect(this);
     }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB26 = 26; }

@@ -19,3 +19,5 @@ void PluginManagerTableViewVerticalHeader::setEffectId(const EffectId& effectId)
     m_effectId = effectId;
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB11 = 11; }

@@ -230,3 +230,5 @@ std::shared_ptr<muse::IApplication> AppFactory::newPluginRegistrationApp(const s
 
     return app;
 }
+
+namespace { [[maybe_unused]] int ccacheExpB0 = 0; }

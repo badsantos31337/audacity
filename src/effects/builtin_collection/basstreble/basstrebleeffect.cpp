@@ -21,3 +21,5 @@ bool operator==(const BassTrebleSettings& a, const BassTrebleSettings& b)
            && muse::is_equal(a.mGain, b.mGain)
            && (a.mLink == b.mLink);
 }
+
+namespace { [[maybe_unused]] int ccacheExpB5 = 5; }

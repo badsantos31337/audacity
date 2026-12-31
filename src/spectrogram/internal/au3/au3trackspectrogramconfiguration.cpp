@@ -268,3 +268,5 @@ void Au3TrackSpectrogramConfiguration::setUseGlobalSettings(bool value)
     m_settings->syncWithGlobalSettings = value;
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB27 = 27; }

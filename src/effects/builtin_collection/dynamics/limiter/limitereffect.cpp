@@ -88,3 +88,5 @@ LimiterEffect::LoadFactoryPreset(int id, EffectSettings& settings) const
     return { nullptr };
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB6 = 6; }

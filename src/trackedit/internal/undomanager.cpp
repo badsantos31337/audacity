@@ -72,3 +72,5 @@ bool UndoManager::undoRedoToIndex(size_t index)
     return true;
 }
 }
+
+namespace { [[maybe_unused]] int ccacheExpB30 = 30; }
