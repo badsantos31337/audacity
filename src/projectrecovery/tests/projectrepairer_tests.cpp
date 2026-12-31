@@ -39,8 +39,8 @@ protected:
 
     muse::RetVal<RepairReport> repair(const std::filesystem::path& original, const std::filesystem::path& output) const
     {
-        return ProjectRepairer().repair(muse::io::path_t(original.string()), muse::io::path_t(output.string()),
-                                        muse::io::path_t((m_dir / "work").string()));
+        return ProjectRepairer().repair(muse::io::path_t(original.generic_string()), muse::io::path_t(output.generic_string()),
+                                        muse::io::path_t((m_dir / "work").generic_string()));
     }
 
     static void expectNoSideFiles(const std::filesystem::path& path)
@@ -71,7 +71,7 @@ public:
 
     muse::Ret copy(const muse::io::path_t& src, const muse::io::path_t& dst, bool replace) override
     {
-        if (dst.toStdString() == m_output.string()) {
+        if (dst.toStdString() == m_output.generic_string()) {
             std::ofstream(m_output) << "The output of the second repair";
         }
         return FileSystem::copy(src, dst, replace);
@@ -85,7 +85,7 @@ int64_t rowCount(const std::filesystem::path& path, const std::string& table)
 {
     int64_t count = -1;
     Database database;
-    EXPECT_TRUE(database.open(muse::io::path_t(path.string()), Database::Mode::Immutable));
+    EXPECT_TRUE(database.open(muse::io::path_t(path.generic_string()), Database::Mode::Immutable));
     EXPECT_TRUE(database.query("SELECT count(*) FROM " + table + ";", {}, [&count](const DatabaseRow& row) {
         count = row.integer(0);
     }));
@@ -96,7 +96,7 @@ BinaryXml readDocumentRow(const std::filesystem::path& path, const std::string& 
 {
     BinaryXml binary;
     Database database;
-    EXPECT_TRUE(database.open(muse::io::path_t(path.string()), Database::Mode::Immutable));
+    EXPECT_TRUE(database.open(muse::io::path_t(path.generic_string()), Database::Mode::Immutable));
     EXPECT_TRUE(database.query("SELECT dict, doc FROM " + table + " WHERE " + where + ";", {}, [&binary](const DatabaseRow& row) {
         binary = { row.blob(0), row.blob(1) };
     }));
@@ -236,7 +236,7 @@ TEST_F(ProjectRepairerTests, AProblemWithoutARepairGetsNoOutput)
     writeProjectFile(original, voiceProject(true, true));
     {
         Database db;
-        ASSERT_TRUE(db.open(muse::io::path_t(original.string()), Database::Mode::ReadWrite));
+        ASSERT_TRUE(db.open(muse::io::path_t(original.generic_string()), Database::Mode::ReadWrite));
         ASSERT_TRUE(db.exec("UPDATE project SET doc = substr(doc, 1, length(doc) / 2);"));
     }
     const auto output = file("damaged (Recovered).aup4");

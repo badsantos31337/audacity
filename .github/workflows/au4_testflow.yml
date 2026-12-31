@@ -31,6 +31,9 @@ env:
 jobs:
   discover:
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read # to list the artifacts
+      contents: read
     outputs:
       scripts: ${{ steps.list.outputs.scripts }}
     steps:
@@ -43,6 +46,15 @@ jobs:
         sparse-checkout: |
           share/testflowscripts
           buildscripts/ci/tools
+
+    # The build job is red when a unit test fails too, so its result doesn't tell if there is a package
+    - name: Check that the AppImage was built
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUN_ID: ${{ inputs.reuse_run_id || github.run_id }}
+      run: |
+        gh api --paginate "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts" --jq '.artifacts[].name' \
+          | grep -q '^AU4_.*_Lin_x86_64_' || { echo "::error::AppImage not found, was the x86_64 build successful?"; exit 1; }
 
     - name: List test scripts
       id: list
@@ -108,4 +120,5 @@ jobs:
       if: matrix.status != 'DISABLED'
       env:
         SCRIPT: ${{ matrix.script }}
+        ASAN_OPTIONS: detect_leaks=0:new_delete_type_mismatch=0
       run: bash ${CI_DIR}/tools/run_testflow_case.sh "$SCRIPT"

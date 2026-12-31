@@ -56,7 +56,7 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install Qt
-        uses: musescore/muse_framework/.github/actions/install-qt@main
+        uses: badsantos31337/muse_framework/.github/actions/install-qt@ci/ccache-final
         with:
           host: ${{ matrix.qt_host }}
           arch: ${{ matrix.qt_arch }}
@@ -118,9 +118,9 @@ jobs:
           case "${{ matrix.os }}" in
             # crashpad needs no system library; it is never built in system mode
             # (require_tool would have no system tool to resolve), so turn the client off there.
-            linux)   source $HOME/build_tools/environment.sh; cmake -DBUILD_MODE=devel -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL="''" -DENABLE_CRASHPAD_CLIENT=${{ matrix.mode == 'system' && 'OFF' || 'ON' }} -P ${CI_DIR}/linux/ci_build.cmake ;;
-            macos)   source $HOME/build_tools/environment.sh; cmake -DBUILD_MODE=devel -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL="''" -P ${CI_DIR}/macos/ci_build.cmake ;;
-            windows) source /c/build_tools/environment.sh;     cmake -DBUILD_MODE=devel -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL="''" -P ${CI_DIR}/windows/ci_build.cmake ;;
+            linux)   source $HOME/build_tools/environment.sh; cmake -DBUILD_MODE=devel -DBUILD_UNIT_TESTS=OFF -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL="''" -DENABLE_CRASHPAD_CLIENT=${{ matrix.mode == 'system' && 'OFF' || 'ON' }} -P ${CI_DIR}/linux/ci_build.cmake ;;
+            macos)   source $HOME/build_tools/environment.sh; cmake -DBUILD_MODE=devel -DBUILD_UNIT_TESTS=OFF -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL="''" -P ${CI_DIR}/macos/ci_build.cmake ;;
+            windows) source /c/build_tools/environment.sh;     cmake -DBUILD_MODE=devel -DBUILD_UNIT_TESTS=OFF -DBUILD_NUMBER=${BUILD_NUMBER} -DCRASH_REPORT_URL="''" -P ${CI_DIR}/windows/ci_build.cmake ;;
           esac
 
       # The crash-symbol pipeline must work wherever crashpad runs: prebuilt

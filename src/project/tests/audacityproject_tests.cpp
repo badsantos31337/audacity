@@ -239,6 +239,12 @@ TEST_F(Project_Audacity4ProjectTests, Load_FileDoesNotExist_ReturnsProjectFileNo
 
 TEST_F(Project_Audacity4ProjectTests, Load_FileCannotBeOpened_ReturnsCantOpen)
 {
+#if defined(_WIN32)
+    // TODO: broken on Windows: removeReadPermission() only hides the file there, so the project opens, and as the test
+    // does not close it, the whole test program hangs. It needs an ACL that denies reading.
+    GTEST_SKIP() << "broken on Windows: the test cannot make a file unreadable";
+#endif
+
     const std::string srcPath = (muse::String::fromUtf8(au_project_tests_DATA_ROOT) + "/data/empty.aup4").toStdString();
     const std::string dstPath = (muse::String::fromUtf8(au_project_tests_DATA_ROOT) + "/data/empty_read_protected.aup4").toStdString();
 

@@ -22,6 +22,24 @@ if (CC_IS_GCC)
         add_compile_options("-fsanitize=address")
         add_compile_options("-fno-omit-frame-pointer")
         link_libraries("-fsanitize=address")
+        if (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+            # The check for using stack variables after the function has returned makes programs
+            # up to 80 times slower with GCC on arm64
+            add_compile_options("SHELL:--param asan-use-after-return=0")
+        endif()
+    endif()
+
+    if (MUSE_COMPILE_UBSAN)
+        # The same set of checks as in the framework, see its SetupBuildEnvironment.cmake
+        add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -fno-sanitize=alignment)
+        if (NOT MUSE_COMPILE_UBSAN_RECOVER)
+            add_compile_options(-fno-sanitize-recover=undefined)
+        endif()
+        add_compile_options($<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-fno-sanitize=vptr>)
+        if (MUSE_COMPILE_ASAN)
+            add_compile_options(-fno-sanitize=null,object-size,pointer-overflow)
+        endif()
+        link_libraries("-fsanitize=undefined")
     endif()
 
 elseif(CC_IS_MSVC)
@@ -37,6 +55,18 @@ elseif(CC_IS_MSVC)
     set(CMAKE_C_FLAGS_DEBUG             "/MDd /Ob0 /Od /RTC1")
     set(CMAKE_C_FLAGS_RELEASE           "/MD /O2 /Ob2")
     set(CMAKE_C_FLAGS_RELWITHDEBINFO    "/MD /O2 /Ob1")
+
+    if (MUSE_COMPILE_ASAN)
+        # Incompatible with /RTC1. C5072 asks for debug info, which would make the ccache several times larger
+        set(CMAKE_CXX_FLAGS_DEBUG           "/MDd /Ob0 /Od")
+        set(CMAKE_C_FLAGS_DEBUG             "/MDd /Ob0 /Od")
+        set(CMAKE_CXX_FLAGS_RELWITHDEBINFO  "/MD /O1")
+        set(CMAKE_C_FLAGS_RELWITHDEBINFO    "/MD /O1")
+        add_compile_options(/fsanitize=address /wd5072)
+        # Prebuilt dependencies are built without ASan, and MSVC refuses to link them with annotated containers
+        add_definitions(-D_DISABLE_STL_ANNOTATION -D_DISABLE_VECTOR_ANNOTATION -D_DISABLE_STRING_ANNOTATION -D_DISABLE_OPTIONAL_ANNOTATION)
+    endif()
+
     # https://learn.microsoft.com/en-us/cpp/build/reference/dynamicbase?view=msvc-170
     # can't be disabled on arm, DM: why is this needed anyway?
     if (NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "[Aa][Rr][Mm]64")
@@ -94,6 +124,23 @@ elseif(CC_IS_CLANG)
         add_compile_options("-fsanitize=address")
         add_compile_options("-fno-omit-frame-pointer")
         link_libraries("-fsanitize=address")
+        if (OS_IS_MAC)
+            # Off at run time on macOS anyway, without it the files compile faster
+            add_compile_options("-fsanitize-address-use-after-return=never")
+        endif()
+    endif()
+
+    if (MUSE_COMPILE_UBSAN)
+        # The same set of checks as in the framework, see its SetupBuildEnvironment.cmake
+        add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -fno-sanitize=alignment)
+        if (NOT MUSE_COMPILE_UBSAN_RECOVER)
+            add_compile_options(-fno-sanitize-recover=undefined)
+        endif()
+        add_compile_options($<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-fno-sanitize=vptr>)
+        if (MUSE_COMPILE_ASAN)
+            add_compile_options(-fno-sanitize=null,object-size,pointer-overflow)
+        endif()
+        link_libraries("-fsanitize=undefined")
     endif()
 
     # On MacOS with clang there are problems with debugging
@@ -139,8 +186,19 @@ if(_BUILD_TYPE MATCHES "DEBUG") #Debug
 
 else() #Release
 
-    add_definitions(-DNDEBUG)
+    # QT_NO_DEBUG is needed with the asserts too, because the Qt libraries are release ones
     add_definitions(-DQT_NO_DEBUG)
+    if (MUSE_COMPILE_ASSERTS)
+        add_definitions(-DQT_FORCE_ASSERTS)
+        # CMake puts NDEBUG into the default flags of the optimized configurations
+        foreach(_lang C CXX)
+            foreach(_config RELEASE RELWITHDEBINFO MINSIZEREL)
+                string(REGEX REPLACE "[/-]DNDEBUG" "" CMAKE_${_lang}_FLAGS_${_config} "${CMAKE_${_lang}_FLAGS_${_config}}")
+            endforeach()
+        endforeach()
+    else()
+        add_definitions(-DNDEBUG)
+    endif()
 
 endif()
 

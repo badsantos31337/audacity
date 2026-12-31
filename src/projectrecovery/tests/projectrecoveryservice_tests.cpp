@@ -28,7 +28,7 @@ TEST(ProjectRecoveryServiceTests, StopWaitsForTheJobs)
     ProjectRecoveryService service;
     muse::async::Asyncable receiver;
     std::optional<muse::RetVal<Inspection> > result;
-    service.inspect(muse::io::path_t(path.string())).onResolve(&receiver, [&result](const muse::RetVal<Inspection>& inspection) {
+    service.inspect(muse::io::path_t(path.generic_string())).onResolve(&receiver, [&result](const muse::RetVal<Inspection>& inspection) {
         result = inspection;
     });
     muse::async::processMessages();
