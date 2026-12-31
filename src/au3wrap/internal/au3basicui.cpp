@@ -8,7 +8,6 @@
 
 #include <QGuiApplication>
 
-#include "genericprogressdialog.h"
 #include "progressdialog.h"
 #include "au3basicui.h"
 
@@ -180,16 +179,28 @@ std::unique_ptr<BasicUI::ProgressDialog> Au3BasicUI::DoMakeProgress(const ::Tran
     return dialog;
 }
 
+namespace {
+struct MyGenericProgress : BasicUI::GenericProgressDialog {
+    MyGenericProgress()
+    {}
+    ~MyGenericProgress() override = default;
+    BasicUI::ProgressResult Pulse() override
+    {
+        return BasicUI::ProgressResult::Stopped;
+    }
+};
+}
+
 std::unique_ptr<BasicUI::GenericProgressDialog> Au3BasicUI::DoMakeGenericProgress(const BasicUI::WindowPlacement& placement,
                                                                                   const ::TranslatableString& title,
                                                                                   const ::TranslatableString& message, int style)
 {
-    muse::modularity::ContextPtr ctx = contextFromPlacement(placement);
-    if (!ctx) {
-        ctx = activeContext();
-    }
+    Q_UNUSED(placement);
+    Q_UNUSED(title);
+    Q_UNUSED(message);
+    Q_UNUSED(style);
 
-    return std::make_unique<au::au3::GenericProgressDialog>(ctx, title, message, style);
+    return std::make_unique<MyGenericProgress>();
 }
 
 int Au3BasicUI::DoMultiDialog(const ::TranslatableString& message, const ::TranslatableString& title, const ::TranslatableStrings& buttons,
