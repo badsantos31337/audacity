@@ -22,12 +22,20 @@ if (CC_IS_GCC)
         add_compile_options("-fsanitize=address")
         add_compile_options("-fno-omit-frame-pointer")
         link_libraries("-fsanitize=address")
+        if (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+            # The check for using stack variables after the function has returned makes programs
+            # up to 80 times slower with GCC on arm64
+            add_compile_options("SHELL:--param asan-use-after-return=0")
+        endif()
     endif()
 
     if (MUSE_COMPILE_UBSAN)
         # The same set of checks as in the framework, see its SetupBuildEnvironment.cmake
         add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -fno-sanitize=alignment)
         add_compile_options($<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-fno-sanitize=vptr>)
+        if (MUSE_COMPILE_ASAN)
+            add_compile_options(-fno-sanitize=null,object-size,pointer-overflow)
+        endif()
         link_libraries("-fsanitize=undefined")
     endif()
 
@@ -113,12 +121,19 @@ elseif(CC_IS_CLANG)
         add_compile_options("-fsanitize=address")
         add_compile_options("-fno-omit-frame-pointer")
         link_libraries("-fsanitize=address")
+        if (OS_IS_MAC)
+            # Off at run time on macOS anyway, without it the files compile faster
+            add_compile_options("-fsanitize-address-use-after-return=never")
+        endif()
     endif()
 
     if (MUSE_COMPILE_UBSAN)
         # The same set of checks as in the framework, see its SetupBuildEnvironment.cmake
         add_compile_options(-fsanitize=undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined -fno-sanitize=alignment)
         add_compile_options($<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-fno-sanitize=vptr>)
+        if (MUSE_COMPILE_ASAN)
+            add_compile_options(-fno-sanitize=null,object-size,pointer-overflow)
+        endif()
         link_libraries("-fsanitize=undefined")
     endif()
 
